@@ -1,0 +1,10 @@
+# Fields for paper S1: a background soil plus rectangular soft patches.
+# Every field is centred at world (0, 0); size is [size_x, size_y] in metres.
+# Patch limits are world coordinates in metres; "soil" names refer to
+# configs/soils.yaml. If patches overlap, the first one in the list wins.
+
+test_patch:
+  background: firm
+  size: [10, 4]
+  patches:
+    - {x_min: -1.0, x_max: 1.0, y_min: -2.0, y_max: 2.0, soil: sand}

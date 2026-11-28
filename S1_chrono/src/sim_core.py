@@ -8,6 +8,8 @@ Conventions
 * Wheel order everywhere: FL, RL, FR, RR  (indices 0,1 = left; 2,3 = right).
 * Positive wheel speed (rad/s) drives the robot forward.
 * All robot / soil parameters come from configs/robot.yaml and configs/soils.yaml.
+* Optional position-dependent soil (background + rectangular patches) comes
+  from configs/field.yaml (argument field=...).
 
 Ground truth vs. sensors (PROJECT_CONTEXT rule 2)
 -------------------------------------------------
@@ -26,6 +28,7 @@ Both are integrated inside advance().
 
 from __future__ import annotations
 
+import ctypes
 import math
 from pathlib import Path
 
@@ -61,21 +64,69 @@ def load_soil_config(soil_name: str, path: Path | None = None) -> dict:
     return soil
 
 
+def load_field_config(field_name: str, path: Path | None = None) -> dict:
+    """Read one field from configs/field.yaml. Returns a dict with keys
+    'background' (soil name), 'size' (size_x, size_y) and 'patches' (list of
+    (x_min, x_max, y_min, y_max, soil_name)). Fields are centred at (0, 0)."""
+    with open(path or CONFIG_DIR / "field.yaml") as f:
+        fields = yaml.safe_load(f)
+    if field_name not in fields:
+        raise KeyError(f"Unknown field '{field_name}'. Available: {sorted(fields)}")
+    raw = fields[field_name]
+    patches = [(float(p["x_min"]), float(p["x_max"]), float(p["y_min"]),
+                float(p["y_max"]), str(p["soil"])) for p in raw.get("patches") or []]
+    return {"background": str(raw["background"]),
+            "size": (float(raw["size"][0]), float(raw["size"][1])),
+            "patches": patches}
+
+
+class FieldSoil(veh.SoilParametersCallback):
+    """SCM callback for position-dependent soil (PyChrono 10 pattern).
+
+    lookup(x, y) -> list of 8 floats in the order of SOIL_KEYS. SCM calls
+    Set() with the node location (terrain frame = world x, y here) and eight
+    raw 'double *' pointers that are written through ctypes."""
+
+    def __init__(self, lookup):
+        super().__init__()
+        self.lookup = lookup
+
+    def Set(self, loc, *ptrs):
+        for p, v in zip(ptrs, self.lookup(loc.x, loc.y)):
+            ctypes.c_double.from_address(int(p)).value = v
+
+
 class SkidSteerSim:
     """4-wheel skid-steer robot on SCM soil.
 
     Parameters
     ----------
-    soil_name    : key in configs/soils.yaml ("firm", "sand", "wet").
+    soil_name    : key in configs/soils.yaml ("firm", "sand", "wet"). Uniform
+                   soil when field is None. With a field it may be None; if
+                   given it must equal the field's background soil.
     step         : integration time step [s].
     grid         : SCM grid spacing [m].
     terrain_size : (size_x, size_y) of the soil patch [m], centred on the origin.
     start_xy     : initial (x, y) of the chassis centre [m].
     start_yaw    : initial heading [rad].
+    field        : optional key in configs/field.yaml. The soil then depends on
+                   position (background + rectangular patches) and the
+                   terrain size is taken from the field, not from terrain_size.
     """
 
     def __init__(self, soil_name: str, step: float = 1e-3, grid: float = 0.02,
-                 terrain_size=(8, 3), start_xy=(-3, 0), start_yaw: float = 0.0):
+                 terrain_size=(8, 3), start_xy=(-3, 0), start_yaw: float = 0.0,
+                 field: str | None = None):
+        self.field_name = field
+        self.field = load_field_config(field) if field is not None else None
+        if self.field is not None:
+            if soil_name is not None and soil_name != self.field["background"]:
+                raise ValueError(
+                    f"soil_name '{soil_name}' differs from the background soil "
+                    f"'{self.field['background']}' of field '{field}'")
+            soil_name = self.field["background"]
+            terrain_size = self.field["size"]
+        self.terrain_size = (float(terrain_size[0]), float(terrain_size[1]))
         self.soil_name = soil_name
         self.step = float(step)
         self.grid = float(grid)
@@ -155,6 +206,15 @@ class SkidSteerSim:
         self.terrain.SetSoilParameters(
             s["Kphi"], s["Kc"], s["n"], s["cohesion"], s["friction"],
             s["janosi"], s["elastic_K"], s["damping_R"])
+        if self.field is not None:
+            # Position-dependent soil. Parameter lists are prepared once; the
+            # callback only does the rectangle test.
+            names = {self.soil_name} | {p[4] for p in self.field["patches"]}
+            self._soil_values = {
+                nm: [load_soil_config(nm)[k] for k in SOIL_KEYS] for nm in names}
+            self._soil_cb = FieldSoil(
+                lambda x, y: self._soil_values[self.soil_at(x, y)])
+            self.terrain.RegisterSoilParametersCallback(self._soil_cb)
         self.terrain.Initialize(float(terrain_size[0]), float(terrain_size[1]), self.grid)
         # Active domain following the chassis: only soil near the robot is
         # ray-cast. Box covers all four wheels with a margin.
@@ -170,6 +230,18 @@ class SkidSteerSim:
         self._acc = self.chassis.AddAccumulator()
         self._ext_force = chrono.ChVector3d(0, 0, 0)   # chassis local frame
         self._ext_point = chrono.ChVector3d(0, 0, 0)   # chassis local frame
+
+    # ================================================================ soil map
+    def soil_at(self, x: float, y: float) -> str:
+        """Name of the soil at world position (x, y): the first patch of the
+        field that contains the point, otherwise the background soil (or the
+        uniform soil when no field is used). This is the soil MAP (later given
+        to the planner); it is not a sensor reading."""
+        if self.field is not None:
+            for x0, x1, y0, y1, name in self.field["patches"]:
+                if x0 <= x <= x1 and y0 <= y <= y1:
+                    return name
+        return self.soil_name
 
     # ================================================================ commands
     def set_wheel_speeds(self, w_left: float, w_right: float):
