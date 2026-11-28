@@ -1,0 +1,41 @@
+# Slip estimator (step 4b): small MLP, shared by all four conditions.
+# It may use ONLY meas_* and cmd_* columns (asserted in src/slip_estimator.py).
+
+version: v1
+
+# Per-sample inputs (9), built from meas_* / cmd_* columns only:
+#   w_L, w_R     side-mean measured wheel speed   (meas_w_FL+RL, meas_w_FR+RR) / 2
+#   tau_L, tau_R side-mean measured motor torque  (meas_tau_FL+RL, meas_tau_FR+RR) / 2
+#   meas_gyro_z, meas_ax, meas_ay, cmd_w_left, cmd_w_right
+# The model input is the causal window of the last `window` seconds of these
+# samples (100 Hz), flattened oldest -> newest.
+window_candidates_s: [0.2, 0.3, 0.5]    # chosen by VALIDATION NLL only
+
+# Outputs: lambda_L, lambda_R and their log-variances (Gaussian NLL loss).
+labels:
+  smooth_s: 0.1            # centred moving average of true_slip_left/right
+                           # (11 samples at 100 Hz: t - 0.05 s ... t + 0.05 s)
+  clip: [-0.5, 1.0]        # applied after smoothing
+  # only rows with label_valid = True are used
+
+mlp:
+  hidden: [64, 64]
+  activation: gelu
+  lr: 1.0e-3               # Adam
+  batch: 1024
+  patience: 10             # early stopping on validation NLL
+  max_epochs: 200
+  torch_seed: 0
+  torch_threads: 8         # training only; inference is timed single-thread
+  logvar_clamp: [-12.0, 4.0]
+
+# Baseline (ii): ridge regression on the same windowed, normalised inputs.
+# Penalty = alpha * (number of training samples); alpha chosen on validation MSE.
+ridge_alphas: [1.0e-6, 1.0e-5, 1.0e-4, 1.0e-3, 1.0e-2, 1.0e-1]
+
+# Data splits - always by run, never by row.
+splits:
+  seed: 20261129           # fixed seeded shuffle of the run ids
+  train_frac: 0.7          # per group (firm, sand, wet, field)
+  val_frac: 0.1            # the rest (0.2) is test
+  loso_val_frac: 0.15      # leave-one-soil-out: validation share of the two training soils
