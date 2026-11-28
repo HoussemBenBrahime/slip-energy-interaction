@@ -1,0 +1,34 @@
+# Training dataset for the slip estimator (step 4a). Used ONLY to fit the
+# slip MLP and the predicted-energy model; never mixed with experiment runs.
+
+split: training
+seed_base: 100000          # seed = seed_base + global run index (training seeds >= 100000)
+duration_s: 60.0           # per run
+terrain_size: [30, 30]     # m, uniform-soil runs (field runs take the size from field.yaml)
+workers: 24                # parallel processes, one core each (OMP_NUM_THREADS=1)
+
+# Run groups, in order; the global run index counts through them (0..149).
+groups:
+  - {name: firm,  soil: firm,  runs: 40}
+  - {name: sand,  soil: sand,  runs: 40}
+  - {name: wet,   soil: wet,   runs: 40}
+  - {name: field, field: train_patches, runs: 30}
+
+# Drawn once per run, constant during the run.
+drawbar_range_N: [0.0, 80.0]
+
+# Excitation policy (NOT the experiment controller): piecewise-constant commands.
+policy:
+  settle_s: 0.5                        # zero command at the start; drawbar on afterwards
+  segment_s: [2.0, 4.0]                # segment length, uniform
+  speed_range: [0.2, 0.6]              # m/s, uniform per segment
+  radii_m: [0.8, 1.0, 1.5, 2.0, 3.0, 5.0]   # plus "straight"; all 7 options equally likely
+  boundary_margin_m: 3.0               # closer than this to the edge -> turn toward the centre
+  boundary_radii_m: [0.8, 1.0]         # tight radii used for the boundary turn
+  boundary_heading_tol_rad: 0.3        # heading within this of the centre bearing -> go straight
+
+# Start pose, from the run's seeded RNG; heading uniform in [-pi, pi).
+start:
+  uniform_box_half_m: 5.0              # uniform-soil runs: x, y uniform in +/- this
+  field_patch_margin_m: 0.0            # field runs: run i starts uniformly inside patch
+                                       # (i mod n_patches) enlarged by this margin

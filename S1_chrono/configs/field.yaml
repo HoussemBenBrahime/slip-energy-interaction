@@ -8,3 +8,16 @@ test_patch:
   size: [10, 4]
   patches:
     - {x_min: -1.0, x_max: 1.0, y_min: -2.0, y_max: 2.0, soil: sand}
+
+# Training field for the slip estimator (step 4a): 30 x 30 m, firm background,
+# six sand / wet patches (3-6 m sides) at fixed positions spread over the field.
+train_patches:
+  background: firm
+  size: [30, 30]
+  patches:
+    - {x_min: -9.0, x_max: -4.0, y_min:  4.0, y_max:  9.0, soil: sand}   # 5 x 5
+    - {x_min: -2.0, x_max:  3.0, y_min:  5.0, y_max:  8.0, soil: wet}    # 5 x 3
+    - {x_min:  5.0, x_max:  9.0, y_min:  3.0, y_max:  9.0, soil: sand}   # 4 x 6
+    - {x_min: -9.0, x_max: -5.0, y_min: -8.0, y_max: -2.0, soil: wet}    # 4 x 6
+    - {x_min: -2.0, x_max:  2.0, y_min: -3.0, y_max:  1.0, soil: sand}   # 4 x 4
+    - {x_min:  4.0, x_max: 10.0, y_min: -8.0, y_max: -4.0, soil: wet}    # 6 x 4
