@@ -20,6 +20,7 @@ Predicted energy (used only inside P1) is a separate simple model P̂ = P_static
 The field: firm soil with a soft patch + a soil map. The planner replans from the estimated pose, which is how localisation affects energy.
 Experiment levels: Level 1 (fixed planner, vary L), Level 2 (2 × 2 per soil), Level 3 (soil sweep, |I| vs measured slip). About 390 runs in total, paired seeds.
 Analysis: linear mixed-effects model, 95 % confidence intervals.
+Design decision (after step 2): without load, turning slip barely depends on soil. Every experiment run therefore tows an implement modelled as a drawbar load (default 40 N, rearward along the heading). Level 3 varies soil x load. Slip is always averaged over >= 4 s.
 2. Non-negotiable rules
 Never invent, hard-code or "adjust" a result. Every number in a table or figure must be produced by code from logged data.
 Ground truth vs. sensors. The robot's estimator, EKF and planner may only use what a real robot measures (wheel speeds, motor torques, IMU with noise, commands). True pose / true velocity from the simulator is used only for logging and evaluation.
