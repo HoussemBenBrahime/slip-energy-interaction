@@ -1,0 +1,47 @@
+# Sensor models for paper S1: what the real robot measures.
+#
+# EVERY VALUE BELOW IS AN ASSUMPTION - check against the datasheet of the
+# real sensor before publication.
+#
+# Discretisation convention used in src/sensors.py for white noise given as a
+# density: per-sample std = density * sqrt(rate_hz)  (i.e. density / sqrt(dt),
+# the usual discrete-time IMU convention). This is also an assumption; a
+# sensor with a band-limiting filter would give a smaller per-sample std.
+
+rate_hz: 100              # assumption - check against the datasheet of the real sensor.
+                          # Sensor sampling rate; physics stays at 1 kHz
+                          # (one sensor tick every 10 steps). Typical: 100-400 Hz.
+
+encoders:
+  counts_per_rev: 4096    # assumption - check against the datasheet of the real sensor.
+                          # Counts per WHEEL-shaft revolution (after gearbox,
+                          # quadrature). Typical: 1024-16384.
+                          # measured speed = quantised angle difference / dt.
+
+gyro_z:
+  noise_density_dps_sqrtHz: 0.014   # assumption - check against the datasheet of the real sensor.
+                                    # deg/s/sqrt(Hz). Typical MEMS (BMI088-class): 0.014.
+  bias_std_dps: 0.1                 # assumption - check against the datasheet of the real sensor.
+                                    # deg/s, constant bias per run ~ N(0, std).
+                                    # Typical after power-on calibration: 0.05-0.5.
+  bias_walk_rads_sqrts: 1.0e-4      # assumption - check against the datasheet of the real sensor.
+                                    # rad/s/sqrt(s), bias random walk. Typical: 1e-5 to 1e-3.
+
+accel:
+  # Specific force in the body frame, a_body = R^T (a_world - g_vec);
+  # a stationary level robot reads +9.81 on z. The same noise and bias model
+  # is applied to all three axes (ax, ay, az).
+  noise_density_ug_sqrtHz: 160      # assumption - check against the datasheet of the real sensor.
+                                    # micro-g/sqrt(Hz). Typical MEMS (BMI088-class): 160-190.
+  bias_std_ms2: 0.02                # assumption - check against the datasheet of the real sensor.
+                                    # m/s^2, constant bias per axis per run ~ N(0, std).
+                                    # Typical: 0.02-0.2 (2-20 mg).
+
+motor_torque:
+  # Torque estimated from motor current.
+  noise_std_Nm: 0.05                # assumption - check against the datasheet of the real sensor.
+                                    # N.m per sample. Typical: 2-5 % of rated torque.
+  quantisation_Nm: 0.01             # assumption - check against the datasheet of the real sensor.
+                                    # N.m, resolution of the current measurement x torque constant.
+
+# Commands (cmd_w_left, cmd_w_right) are known exactly: no noise.

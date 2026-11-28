@@ -71,7 +71,7 @@ def main():
             f = 0.0
         else:
             if not pull_on:
-                sim.set_external_force(-args.pull, 0.0, 0.0)
+                sim.set_drawbar(args.pull)
                 pull_on = True
             f = min(1.0, (t - SETTLE_T) / RAMP_T)
         wl, wr = sim.set_wheel_speeds(f * w_left, f * w_right)

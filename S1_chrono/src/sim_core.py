@@ -140,6 +140,11 @@ class SkidSteerSim:
         self.track = float(self.robot["track"])
         self.max_wheel_speed = float(self.robot["max_wheel_speed"])
         self.static_power = float(self.robot["static_power"])
+        # Default drawbar load of the towed implement [N] (configs/robot.yaml).
+        self.default_drawbar_N = float(self.robot["implement"]["drawbar_N"])
+        self.drawbar_N = 0.0       # drawbar load currently applied [N]
+        self.cmd_w_left = 0.0      # last commanded (clipped) wheel speeds [rad/s]
+        self.cmd_w_right = 0.0
 
         self.time = 0.0
         self.energy_motor = 0.0    # J, sum of positive mechanical motor work
@@ -252,14 +257,27 @@ class SkidSteerSim:
         w_right = max(-wmax, min(wmax, float(w_right)))
         for i, fun in enumerate(self._speed_funs):
             fun.SetConstant(w_left if i < 2 else w_right)
+        self.cmd_w_left, self.cmd_w_right = w_left, w_right
         return w_left, w_right
+
+    def set_drawbar(self, force_N: float | None = None):
+        """Drawbar load of the towed implement: a constant force of force_N
+        newtons pulling rearward along the heading (chassis -x) at the chassis
+        centre. None -> default from configs/robot.yaml (implement.drawbar_N);
+        0 switches it off. Starts acting at the next advance(). Returns the
+        applied value, also available as self.drawbar_N."""
+        if force_N is None:
+            force_N = self.default_drawbar_N
+        self.drawbar_N = float(force_N)
+        self.set_external_force(-self.drawbar_N, 0.0, 0.0)
+        return self.drawbar_N
 
     def set_external_force(self, fx: float, fy: float = 0.0, fz: float = 0.0,
                            point=(0.0, 0.0, 0.0)):
         """Constant external force on the chassis, expressed in the chassis
         LOCAL frame and applied at a chassis-local point (default: chassis
-        centre). E.g. a drawbar pull of P newtons is fx = -P. Stays active
-        until changed."""
+        centre). Stays active until changed. For the towed implement use
+        set_drawbar(), which calls this."""
         self._ext_force = chrono.ChVector3d(fx, fy, fz)
         self._ext_point = chrono.ChVector3d(*point)
 
@@ -305,6 +323,11 @@ class SkidSteerSim:
         return sum(s) / len(s)
 
     # ================================================================ measurable
+    def motor_angles(self):
+        """Wheel shaft angles [rad] since the start, order FL, RL, FR, RR
+        (what an encoder counts, before quantisation)."""
+        return [m.GetMotorAngle() for m in self.motors]
+
     def motor_speeds(self):
         """Wheel angular speeds [rad/s], order FL, RL, FR, RR (encoder truth)."""
         return [m.GetMotorAngleDt() for m in self.motors]
