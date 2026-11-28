@@ -1,0 +1,20 @@
+# Small 4-wheel skid-steer robot (paper S1).
+# All lengths in m, masses in kg, speeds in rad/s, power in W.
+
+chassis:
+  length: 0.50          # x
+  width: 0.40           # y
+  height: 0.15          # z
+  mass: 25.0
+  com_above_axle: 0.05  # chassis centre height above the wheel axles (m)
+
+wheel:
+  radius: 0.10
+  width: 0.08
+  mass: 1.5             # each
+
+wheelbase: 0.36         # front axle to rear axle
+track: 0.46             # left wheel centre to right wheel centre
+
+max_wheel_speed: 10.0   # rad/s, commands are clipped to +/- this
+static_power: 15.0      # W, electronics, always on

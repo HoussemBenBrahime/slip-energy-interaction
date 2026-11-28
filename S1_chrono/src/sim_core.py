@@ -1,0 +1,243 @@
+"""sim_core.py - shared simulation core for paper S1 (reused by every step).
+
+Builds a small 4-wheel skid-steer robot on Project Chrono SCM deformable soil.
+
+Conventions
+-----------
+* World frame: Z up, robot drives along +X at yaw = 0, +Y is the robot's left.
+* Wheel order everywhere: FL, RL, FR, RR  (indices 0,1 = left; 2,3 = right).
+* Positive wheel speed (rad/s) drives the robot forward.
+* All robot / soil parameters come from configs/robot.yaml and configs/soils.yaml.
+
+Ground truth vs. sensors (PROJECT_CONTEXT rule 2)
+-------------------------------------------------
+pose(), body_velocity() and sinkage() return TRUE simulator values. They are
+for logging and evaluation only and must never be fed to the estimator, EKF or
+planner. motor_speeds() and motor_torques() are the noise-free quantities a
+real robot can measure (encoders, motor currents); sensor noise is added in a
+later step, outside this file.
+
+Measured energy
+---------------
+energy_motor  = sum over 4 motors of  integral max(0, tau * omega) dt   [J]
+energy_static = static_power * time                                      [J]
+Both are integrated inside advance().
+"""
+
+from __future__ import annotations
+
+import math
+from pathlib import Path
+
+import yaml
+import pychrono as chrono
+import pychrono.vehicle as veh
+
+ROOT = Path(__file__).resolve().parent.parent
+CONFIG_DIR = ROOT / "configs"
+
+WHEEL_NAMES = ("FL", "RL", "FR", "RR")
+
+SOIL_KEYS = ("Kphi", "Kc", "n", "cohesion", "friction", "janosi",
+             "elastic_K", "damping_R")
+
+
+def load_robot_config(path: Path | None = None) -> dict:
+    """Read configs/robot.yaml."""
+    with open(path or CONFIG_DIR / "robot.yaml") as f:
+        return yaml.safe_load(f)
+
+
+def load_soil_config(soil_name: str, path: Path | None = None) -> dict:
+    """Read one soil from configs/soils.yaml; numeric values converted with
+    float() (PyYAML reads e.g. 1515.04e3 as a string)."""
+    with open(path or CONFIG_DIR / "soils.yaml") as f:
+        soils = yaml.safe_load(f)
+    if soil_name not in soils:
+        raise KeyError(f"Unknown soil '{soil_name}'. Available: {sorted(soils)}")
+    raw = soils[soil_name]
+    soil = {k: float(raw[k]) for k in SOIL_KEYS}
+    soil["source"] = str(raw.get("source", ""))
+    return soil
+
+
+class SkidSteerSim:
+    """4-wheel skid-steer robot on SCM soil.
+
+    Parameters
+    ----------
+    soil_name    : key in configs/soils.yaml ("firm", "sand", "wet").
+    step         : integration time step [s].
+    grid         : SCM grid spacing [m].
+    terrain_size : (size_x, size_y) of the soil patch [m], centred on the origin.
+    start_xy     : initial (x, y) of the chassis centre [m].
+    start_yaw    : initial heading [rad].
+    """
+
+    def __init__(self, soil_name: str, step: float = 1e-3, grid: float = 0.02,
+                 terrain_size=(8, 3), start_xy=(-3, 0), start_yaw: float = 0.0):
+        self.soil_name = soil_name
+        self.step = float(step)
+        self.grid = float(grid)
+        self.robot = load_robot_config()
+        self.soil = load_soil_config(soil_name)
+
+        rc, wc = self.robot["chassis"], self.robot["wheel"]
+        self.wheel_radius = float(wc["radius"])
+        self.wheel_width = float(wc["width"])
+        self.wheelbase = float(self.robot["wheelbase"])
+        self.track = float(self.robot["track"])
+        self.max_wheel_speed = float(self.robot["max_wheel_speed"])
+        self.static_power = float(self.robot["static_power"])
+
+        self.time = 0.0
+        self.energy_motor = 0.0    # J, sum of positive mechanical motor work
+        self.energy_static = 0.0   # J, static (electronics) power * time
+
+        # ---------------------------------------------------------- system
+        self.sys = chrono.ChSystemSMC()
+        self.sys.SetCollisionSystemType(chrono.ChCollisionSystem.Type_BULLET)
+        self.sys.SetGravitationalAcceleration(chrono.ChVector3d(0, 0, -9.81))
+
+        # ---------------------------------------------------------- chassis
+        # Rigid box inertia, no collision shape (SCM only sees the wheels).
+        r = self.wheel_radius
+        com_dz = float(rc["com_above_axle"])
+        lx, ly, lz, m = (float(rc[k]) for k in ("length", "width", "height", "mass"))
+        rot = chrono.QuatFromAngleZ(start_yaw)
+        # Wheels start just touching the undeformed soil surface (z = 0).
+        origin = chrono.ChVector3d(start_xy[0], start_xy[1], r + com_dz)
+        frame0 = chrono.ChFramed(origin, rot)
+
+        self.chassis = chrono.ChBody()
+        self.chassis.SetMass(m)
+        self.chassis.SetInertiaXX(chrono.ChVector3d(
+            m / 12.0 * (ly**2 + lz**2),
+            m / 12.0 * (lx**2 + lz**2),
+            m / 12.0 * (lx**2 + ly**2)))
+        self.chassis.SetPos(origin)
+        self.chassis.SetRot(rot)
+        self.sys.Add(self.chassis)
+
+        # ---------------------------------------------------------- wheels + motors
+        density = float(wc["mass"]) / (math.pi * r**2 * self.wheel_width)
+        hx, hy = self.wheelbase / 2.0, self.track / 2.0
+        local_pos = {"FL": (+hx, +hy), "RL": (-hx, +hy),
+                     "FR": (+hx, -hy), "RR": (-hx, -hy)}
+        # Motor rotates about its frame Z axis; put Z along the axle (+Y) so a
+        # positive speed drives the robot towards +X.
+        motor_rot = rot * chrono.QuatFromAngleX(-math.pi / 2.0)
+
+        self.wheels, self.motors, self._speed_funs = [], [], []
+        for name in WHEEL_NAMES:
+            px, py = local_pos[name]
+            pos = frame0.TransformPointLocalToParent(chrono.ChVector3d(px, py, -com_dz))
+            wheel = chrono.ChBodyEasyCylinder(
+                chrono.ChAxis_Y, r, self.wheel_width, density, True, True,
+                chrono.ChContactMaterialSMC())
+            wheel.SetPos(pos)
+            wheel.SetRot(rot)
+            self.sys.Add(wheel)
+
+            motor = chrono.ChLinkMotorRotationSpeed()
+            motor.Initialize(wheel, self.chassis, chrono.ChFramed(pos, motor_rot))
+            fun = chrono.ChFunctionConst(0.0)
+            motor.SetSpeedFunction(fun)
+            self.sys.Add(motor)
+
+            self.wheels.append(wheel)
+            self.motors.append(motor)
+            self._speed_funs.append(fun)
+
+        # ---------------------------------------------------------- SCM soil
+        s = self.soil
+        self.terrain = veh.SCMTerrain(self.sys, False)
+        self.terrain.SetSoilParameters(
+            s["Kphi"], s["Kc"], s["n"], s["cohesion"], s["friction"],
+            s["janosi"], s["elastic_K"], s["damping_R"])
+        self.terrain.Initialize(float(terrain_size[0]), float(terrain_size[1]), self.grid)
+        # Active domain following the chassis: only soil near the robot is
+        # ray-cast. Box covers all four wheels with a margin.
+        margin = 0.15
+        self.terrain.AddActiveDomain(
+            self.chassis,
+            chrono.ChVector3d(0, 0, -com_dz),
+            chrono.ChVector3d(self.wheelbase + 2 * r + 2 * margin,
+                              self.track + self.wheel_width + 2 * margin,
+                              2 * r + 2 * margin))
+
+        # ---------------------------------------------------------- external load
+        self._acc = self.chassis.AddAccumulator()
+        self._ext_force = chrono.ChVector3d(0, 0, 0)   # chassis local frame
+        self._ext_point = chrono.ChVector3d(0, 0, 0)   # chassis local frame
+
+    # ================================================================ commands
+    def set_wheel_speeds(self, w_left: float, w_right: float):
+        """Command left / right wheel angular speeds [rad/s], clipped to
+        +/- max_wheel_speed. Returns the clipped (w_left, w_right)."""
+        wmax = self.max_wheel_speed
+        w_left = max(-wmax, min(wmax, float(w_left)))
+        w_right = max(-wmax, min(wmax, float(w_right)))
+        for i, fun in enumerate(self._speed_funs):
+            fun.SetConstant(w_left if i < 2 else w_right)
+        return w_left, w_right
+
+    def set_external_force(self, fx: float, fy: float = 0.0, fz: float = 0.0,
+                           point=(0.0, 0.0, 0.0)):
+        """Constant external force on the chassis, expressed in the chassis
+        LOCAL frame and applied at a chassis-local point (default: chassis
+        centre). E.g. a drawbar pull of P newtons is fx = -P. Stays active
+        until changed."""
+        self._ext_force = chrono.ChVector3d(fx, fy, fz)
+        self._ext_point = chrono.ChVector3d(*point)
+
+    # ================================================================ stepping
+    def advance(self):
+        """Advance the simulation by one time step and integrate the energies."""
+        dt = self.step
+        self.chassis.EmptyAccumulator(self._acc)
+        self.chassis.AccumulateForce(self._acc, self._ext_force, self._ext_point, True)
+
+        self.terrain.Synchronize(self.time)
+        self.terrain.Advance(dt)
+        self.sys.DoStepDynamics(dt)
+        self.time += dt
+
+        power = 0.0
+        for mot in self.motors:
+            power += max(0.0, mot.GetMotorTorque() * mot.GetMotorAngleDt())
+        self.energy_motor += power * dt
+        self.energy_static += self.static_power * dt
+
+    # ================================================================ TRUE state
+    def pose(self):
+        """TRUE chassis pose (x, y, yaw) in the world frame. Evaluation only."""
+        p = self.chassis.GetPos()
+        xa = self.chassis.GetRotMat().GetAxisX()
+        return p.x, p.y, math.atan2(xa.y, xa.x)
+
+    def body_velocity(self):
+        """TRUE chassis velocity (vx, vy, wz) in the chassis frame.
+        Evaluation only."""
+        v = self.chassis.TransformDirectionParentToLocal(self.chassis.GetPosDt())
+        return v.x, v.y, self.chassis.GetAngVelLocal().z
+
+    def wheel_sinkages(self):
+        """TRUE soil sinkage [m] under each wheel centre (FL, RL, FR, RR),
+        read from the SCM grid node below the wheel axle."""
+        return [self.terrain.GetNodeInfo(w.GetPos()).sinkage for w in self.wheels]
+
+    def sinkage(self):
+        """TRUE mean soil sinkage [m] under the four wheel centres."""
+        s = self.wheel_sinkages()
+        return sum(s) / len(s)
+
+    # ================================================================ measurable
+    def motor_speeds(self):
+        """Wheel angular speeds [rad/s], order FL, RL, FR, RR (encoder truth)."""
+        return [m.GetMotorAngleDt() for m in self.motors]
+
+    def motor_torques(self):
+        """Motor torques [N.m], order FL, RL, FR, RR. Sign chosen so that
+        torque * speed > 0 when the motor delivers power to the wheel."""
+        return [m.GetMotorTorque() for m in self.motors]

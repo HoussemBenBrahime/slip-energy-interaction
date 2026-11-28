@@ -1,0 +1,56 @@
+# SCM (Bekker-Wong / Janosi-Hanamoto) soil parameters for paper S1.
+#
+# !!! HOUSSEM MUST VERIFY EVERY VALUE BELOW AGAINST THE BOOK !!!
+# Source: J. Y. Wong, "Theory of Ground Vehicles", 4th ed., Wiley, 2008,
+# Table 2.3. The numbers were typed in by the coding assistant from memory of
+# that table, NOT copied from the book, so each one (Kphi, Kc, n, cohesion,
+# friction) and the chosen moisture-content row must be checked before any
+# result is published.
+#
+# Units (SI, as SCMTerrain.SetSoilParameters expects):
+#   Kphi      N/m^(n+2)   (book: kN/m^(n+2), x1000)
+#   Kc        N/m^(n+1)   (book: kN/m^(n+1), x1000)
+#   n         -
+#   cohesion  Pa          (book: kPa, x1000)
+#   friction  deg
+#   janosi    m           (shear modulus K; NOT from Table 2.3, project choice)
+#   elastic_K Pa/m        (SCM numerical parameter, project choice)
+#   damping_R Pa.s/m      (SCM numerical parameter, project choice)
+#
+# Note: PyYAML reads values such as 1515.04e3 as strings -> convert with float().
+
+firm:
+  Kphi: 1515.04e3
+  Kc: 5.27e3
+  n: 0.7
+  cohesion: 1.72e3
+  friction: 29.0
+  janosi: 0.01
+  elastic_K: 4e7
+  damping_R: 3e4
+  source: "Wong 2008, Theory of Ground Vehicles 4th ed., Table 2.3: sandy loam (LLL), moisture 15% - TO BE VERIFIED BY HOUSSEM"
+
+sand:
+  Kphi: 1528.43e3
+  Kc: 0.99e3
+  n: 1.1
+  cohesion: 1.04e3
+  friction: 28.0
+  janosi: 0.02
+  elastic_K: 4e7
+  damping_R: 3e4
+  source: "Wong 2008, Theory of Ground Vehicles 4th ed., Table 2.3: dry sand (LLL), moisture 0% - TO BE VERIFIED BY HOUSSEM"
+
+# The table has two clayey-soil (Thailand) rows; the 38 % moisture row is used
+# here. (The 55 % row would be roughly: Kphi 1262.53e3, Kc 16.03e3, n 0.7,
+# cohesion 2.07e3, friction 10.) Houssem to confirm which row is intended.
+wet:
+  Kphi: 692.15e3
+  Kc: 13.19e3
+  n: 0.5
+  cohesion: 4.14e3
+  friction: 13.0
+  janosi: 0.025
+  elastic_K: 4e7
+  damping_R: 3e4
+  source: "Wong 2008, Theory of Ground Vehicles 4th ed., Table 2.3: clayey soil (Thailand), moisture 38% - TO BE VERIFIED BY HOUSSEM"

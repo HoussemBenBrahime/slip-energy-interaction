@@ -1,0 +1,4 @@
+S1_chrono/data/
+S1_chrono/logs/
+__pycache__/
+*.parquet
