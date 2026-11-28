@@ -32,9 +32,11 @@ def main():
     ap.add_argument("--pull", type=float, default=0.0,
                     help="drawbar pull, N (rearward, chassis frame)")
     ap.add_argument("--tag", default="", help="optional suffix of the CSV name")
+    ap.add_argument("--step", type=float, default=1e-3, help="time step, s")
+    ap.add_argument("--grid", type=float, default=0.02, help="SCM grid spacing, m")
     args = ap.parse_args()
 
-    sim = SkidSteerSim(args.soil)
+    sim = SkidSteerSim(args.soil, step=args.step, grid=args.grid)
     r = sim.wheel_radius
     w_target = args.speed / r
     n_steps = int(round(args.duration / sim.step))
