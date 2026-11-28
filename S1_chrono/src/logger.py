@@ -98,6 +98,16 @@ class RunLogger:
         for p in (self.parquet_path, self.json_path):
             if p.exists():
                 raise FileExistsError(f"run_id '{run_id}' already exists: {p}")
+        # Published data must be reproducible from a commit: training and
+        # experiment runs refuse to start on a dirty (or unreadable) git tree.
+        # Diag runs are allowed, the json then records git_dirty = True.
+        git_commit = _git("rev-parse", "HEAD")
+        git_status = _git("status", "--porcelain")
+        git_dirty = git_status != ""          # "unknown" (git failed) counts as dirty
+        if split in ("training", "experiment") and (git_dirty or git_commit == "unknown"):
+            raise RuntimeError(
+                f"split '{split}' refuses to start: git working tree is dirty or "
+                f"git is unavailable. Commit first.\n{git_status}")
         self.dir.mkdir(parents=True, exist_ok=True)
 
         self.meta = dict(meta)
@@ -106,8 +116,8 @@ class RunLogger:
         self.meta.update({
             "run_id": run_id,
             "split": split,
-            "git_commit": _git("rev-parse", "HEAD"),
-            "git_dirty": _git("status", "--porcelain", "--", ".") not in ("", "unknown"),
+            "git_commit": git_commit,
+            "git_dirty": git_dirty,
             # sha256 of every YAML in configs/ (all config files a run can use)
             "config_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                               for p in sorted(CONFIG_DIR.glob("*.yaml"))},
@@ -119,9 +129,10 @@ class RunLogger:
         self._rows = []
         self._closed = False
 
-    def log(self, sim, meas: dict):
+    def log(self, sim, meas: dict, extra: dict | None = None):
         """Append one row: true state of `sim` (evaluation only) + the sensor
-        dict `meas` from Sensors.read()."""
+        dict `meas` from Sensors.read(). `extra` adds further columns
+        (e.g. label_valid for training runs)."""
         x, y, yaw = sim.pose()
         vx, vy, wz = sim.body_velocity()
         w = sim.motor_speeds()
@@ -144,6 +155,8 @@ class RunLogger:
         row["E_motor"] = sim.energy_motor
         row["E_static"] = sim.energy_static
         row["drawbar_N"] = sim.drawbar_N
+        if extra:
+            row.update(extra)
         self._rows.append(row)
 
     def close(self, finished: bool = True):
