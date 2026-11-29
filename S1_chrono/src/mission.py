@@ -3,6 +3,10 @@ planner + controller, at 100 Hz.
 
     run_mission(field, mission, L, P, seed, drawbar, split, run_id)
 
+field / mission: names from configs/field.yaml and configs/mission.yaml, or a
+generated field dict from field_gen.make_field() with mission = None (the
+field then carries its own start and goal).
+
 Conditions: L in {"L0", "L1"} (EKF mode), P in {"P0", "P1"} (planner; the
 reference variant "P1static" = P1 without online updates is not part of the
 2 x 2 design). P0 and P1 use the same A*, replan period, smoothing and
@@ -35,6 +39,12 @@ mission_time_s          duration of the mission phase
 success_true            true_goal_error_m < true_success_radius (configs/mission.yaml)
 E_progress              energy_J / (D0 - true_goal_error_m), D0 = TRUE distance
                         to the goal at the start of the mission phase
+along_track_error_m     part of the TRUE final goal error along the unit vector
+                        start -> goal (mission definition); positive = short
+cross_track_error_m     part perpendicular to it; positive = left of the line
+true_path_in_patches_m  TRUE metres driven on each soft soil (sand, wet)
+true_slip_mean_in_patches  mean TRUE slip (both sides) of the mission rows on
+                        soft soil (None if the robot never entered a patch)
 The mission phase starts when the standstill ends; the standstill is the same
 in all conditions and its energy is reported separately.
 """
@@ -84,8 +94,15 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
     torch.set_num_threads(1)
 
     mcfg = load_mission_config()
-    ms = mcfg["missions"][mission]
-    assert ms["field"] == field, f"mission '{mission}' is defined on field '{ms['field']}'"
+    if isinstance(field, dict):              # generated field (field_gen.py) with its mission
+        assert mission is None, "a generated field carries its own start and goal"
+        field_cfg, field_name = field, str(field["name"])
+        ms = {"start": field["start"], "goal": field["goal"]}
+        assert float(field["drawbar"]) == float(drawbar), "drawbar differs from the field definition"
+    else:
+        ms = mcfg["missions"][mission]
+        assert ms["field"] == field, f"mission '{mission}' is defined on field '{ms['field']}'"
+        field_cfg, field_name = load_field_config(field), field
     standstill = float(load_run_config()["standstill_s"])
     start = tuple(float(v) for v in ms["start"])
     goal = (float(ms["goal"][0]), float(ms["goal"][1]))
@@ -94,7 +111,6 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
     nominal_time = math.hypot(goal[0] - start[0], goal[1] - start[1]) / cruise
     timeout = float(mcfg["timeout_factor"]) * nominal_time
     replan_period = float(mcfg["planner"]["replan_period"])
-    field_cfg = load_field_config(field)
 
     # ---- simulator and sensors
     sim = SkidSteerSim(None, field=field, start_xy=start[:2], start_yaw=start[2])
@@ -119,12 +135,18 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
                        planner.cell_centres(), sim.wheel_radius, ccfg)
 
     log = RunLogger(run_id, split, {
-        "seed": int(seed), "field": field, "soil": None, "speed": cruise,
+        "seed": int(seed), "field": field_name, "soil": None, "speed": cruise,
         "drawbar_N": float(drawbar), "mission": mission, "L": L, "P": P,
         "condition": CONDITIONS.get((L, P), f"{L}_{P}"), "start_pose": list(start), "goal": list(goal),
         "standstill_s": standstill, "timeout_s": timeout, "nominal_time_s": nominal_time,
         "terrain_size": list(sim.terrain_size), "purpose": "mission",
-        "slip_estimator_version": est.info["version"]})
+        "slip_estimator_version": est.info["version"],
+        "field_def": {"background": field_cfg["background"], "size": list(field_cfg["size"]),
+                      "patches": [list(p) for p in field_cfg["patches"]],
+                      "prior_patches": [list(p) for p in field_cfg["prior_patches"]],
+                      "unmapped": list(field_cfg.get("unmapped", [])),
+                      "patch_soil_mode": field_cfg.get("patch_soil_mode"),
+                      "field_seed": field_cfg.get("seed")}})
 
     seen = {}
     plan_events = []
@@ -230,6 +252,16 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
     energy = (sim.energy_motor - e0_motor) + (sim.energy_static - e0_static)
     tx, ty, _ = sim.pose()
     goal_err = math.hypot(goal[0] - tx, goal[1] - ty)
+    line = math.hypot(goal[0] - start[0], goal[1] - start[1])
+    ux, uy = (goal[0] - start[0]) / line, (goal[1] - start[1]) / line
+    along = (goal[0] - tx) * ux + (goal[1] - ty) * uy          # positive = short of the goal
+    cross = -(tx - goal[0]) * uy + (ty - goal[1]) * ux         # positive = left of the line
+    mrows = rows[max(i0, 0):]
+    seg = np.hypot(np.diff(xs), np.diff(ys))
+    soil_end = np.array([row["true_soil"] for row in mrows[1:]])
+    in_patch = {s: float(seg[soil_end == s].sum()) for s in ("sand", "wet")}
+    slips = [v for row in mrows if row["true_soil"] != field_cfg["background"]
+             for v in (row["true_slip_left"], row["true_slip_right"]) if v == v]
     outcome = {
         "status": status,
         "success": status == "success",
@@ -237,6 +269,10 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
         "true_start_goal_distance_m": d0,
         "E_progress": energy / (d0 - goal_err) if d0 - goal_err > 1e-6 else float("nan"),
         "true_goal_error_m": goal_err,
+        "along_track_error_m": along,
+        "cross_track_error_m": cross,
+        "true_path_in_patches_m": in_patch,
+        "true_slip_mean_in_patches": float(np.mean(slips)) if slips else None,
         "est_goal_error_m": math.hypot(goal[0] - ex, goal[1] - ey),
         "true_path_length_m": path_len,
         "energy_J": energy,

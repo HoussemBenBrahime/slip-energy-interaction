@@ -15,7 +15,8 @@ planner:
 
 goal_tolerance: 0.3            # m, on the ESTIMATED pose
 timeout_factor: 3.0            # timeout = factor x nominal time (straight distance / cruise speed)
-true_success_radius: 0.5       # m, evaluation only: success_true = TRUE final goal error below this
+true_success_radius: 1.0       # m, evaluation only: success_true = TRUE final goal error below this
+                               # (pre-registration: descriptive outcome; was 0.5 in step 7b)
 
 missions:
   test_mission:

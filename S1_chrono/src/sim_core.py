@@ -121,7 +121,9 @@ class SkidSteerSim:
     terrain_size : (size_x, size_y) of the soil patch [m], centred on the origin.
     start_xy     : initial (x, y) of the chassis centre [m].
     start_yaw    : initial heading [rad].
-    field        : optional key in configs/field.yaml. The soil then depends on
+    field        : optional key in configs/field.yaml, or a field dict with the
+                   keys of load_field_config() plus 'name' (generated fields,
+                   src/field_gen.py). The soil then depends on
                    position (background + rectangular patches) and the
                    terrain size is taken from the field, not from terrain_size.
     """
@@ -138,13 +140,16 @@ class SkidSteerSim:
         # rear_offset [m] moves both rear wheels outward (away from the centre
         # line) so that they do not roll in the ruts of the front wheels.
         # Every other script leaves the defaults (None, 0.0).
-        self.field_name = field
-        self.field = load_field_config(field) if field is not None else None
+        if isinstance(field, dict):
+            self.field_name, self.field = str(field["name"]), field
+        else:
+            self.field_name = field
+            self.field = load_field_config(field) if field is not None else None
         if self.field is not None:
             if soil_name is not None and soil_name != self.field["background"]:
                 raise ValueError(
                     f"soil_name '{soil_name}' differs from the background soil "
-                    f"'{self.field['background']}' of field '{field}'")
+                    f"'{self.field['background']}' of field '{self.field_name}'")
             soil_name = self.field["background"]
             terrain_size = self.field["size"]
         self.terrain_size = (float(terrain_size[0]), float(terrain_size[1]))

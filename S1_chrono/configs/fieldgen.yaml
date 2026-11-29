@@ -1,0 +1,21 @@
+# Random field generator (step 7c): INPUT settings of src/field_gen.py.
+# Pre-registered (docs/preregistration.md): not changed after freezing.
+
+background: firm
+size: [40.0, 20.0]            # m, centred at (0, 0)
+
+start_x: -17.0                # start (start_x, y0), goal (goal_x, y1)
+goal_x: 17.0
+start_goal_y: [-4.0, 4.0]     # y0, y1 ~ U
+
+n_patches: 3                  # rectangular, axis-aligned
+patch_length_x: [4.0, 12.0]   # m, ~ U
+patch_width_y: [2.0, 6.0]     # m, ~ U
+patch_centre_x: [-10.0, 10.0] # m, ~ U
+patch_centre_y: [-5.0, 5.0]   # m, ~ U
+min_dist_start_goal: 3.0      # m, a patch closer than this to start or goal is rejected
+max_tries: 10000              # per patch; the generator fails if exceeded
+
+soils: [sand, wet]            # mode "mixed": each patch one of these with p = 0.5
+n_unmapped: 1                 # exactly this many patches (random) are missing in the prior map
+prior_edge_shift: [-0.75, 0.75]   # m, ~ U, added to each edge of every MAPPED patch in the prior map
