@@ -97,6 +97,26 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   0.011 % with it); "kinematic_floor" column of `verify_step5.py`
   (firm 0.718, sand 0.839, wet 0.606, field 0.614, all 0.703 %).
 
+### D8. P1 cost definition and imperfect prior map (after step 6) — 2026-11-29
+
+- **Finding (step 6):** lambda_hat does not improve the prediction of power.
+  Held-out MAPE is 3.02 % with the lambda_hat term and 3.19 % without it
+  (firm 2.52 / 2.54, sand 2.82 / 3.04, wet 3.65 / 3.89). Soil class, commanded
+  speed, curvature and drawbar load already explain the power. At 40 N and
+  0.4 m/s the model gives 111 J/m (firm), 140 J/m (sand), 120 J/m (wet).
+- **What (decision):** lambda_hat matters through distance. P1's online cost
+  observation is energy per TRUE metre = P_meas / (v_wheel * (1 - lambda_hat)),
+  attributed to map cells at the ESTIMATED position. The prior soil map is
+  imperfect (realistic farm maps); P1 discovers some soft areas online.
+  Before Level 2, fields, missions and the analysis plan are pre-registered
+  in `docs/preregistration.md` and not changed after.
+- **Why:** with a perfect prior map and a power model that does not need
+  lambda_hat, the localisation factor could reach the planner only weakly;
+  an imperfect map makes the online observation (which needs both the
+  estimated position and lambda_hat) the mechanism under test.
+- **Who decided:** Houssem.
+- **Evidence:** `verify_step6.py` output (report-only table); commit `5be175e`.
+
 ---
 
 ## Part B — Changes to verification checks
