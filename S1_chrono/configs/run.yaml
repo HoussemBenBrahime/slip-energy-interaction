@@ -1,0 +1,6 @@
+# Run settings shared by ALL run scripts from step 5 on (tuning, evaluation
+# and experiment runs), identical in all four conditions.
+
+standstill_s: 5.0     # every run starts with this standstill (zero wheel command)
+                      # for gyro-bias initialisation; the drawbar load is applied
+                      # when it ends. Design decision after the step 5 diagnosis.

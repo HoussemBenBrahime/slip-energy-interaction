@@ -51,6 +51,13 @@ def load_robot_config(path: Path | None = None) -> dict:
         return yaml.safe_load(f)
 
 
+def load_run_config(path: Path | None = None) -> dict:
+    """Read configs/run.yaml (run settings shared by all run scripts,
+    e.g. standstill_s)."""
+    with open(path or CONFIG_DIR / "run.yaml") as f:
+        return yaml.safe_load(f)
+
+
 def load_soil_config(soil_name: str, path: Path | None = None) -> dict:
     """Read one soil from configs/soils.yaml; numeric values converted with
     float() (PyYAML reads e.g. 1515.04e3 as a string)."""
