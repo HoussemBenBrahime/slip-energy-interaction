@@ -166,3 +166,19 @@ class SlipEstimator:
         mu, logvar = self.model((x - self._mean_t) / self._std_t)
         var = torch.exp(logvar)
         return float(mu[0, 0]), float(mu[0, 1]), float(var[0, 0]), float(var[0, 1])
+
+
+def slip_series(df, est: "SlipEstimator"):
+    """Slip estimates for every row of a logged run, computed exactly as
+    online: one est.update() per row. Returns lam (N, 2) and var (N, 2);
+    rows before the window is full are NaN."""
+    cols = [df[c].to_numpy(dtype=float).tolist() for c in RAW_COLUMNS]
+    n = len(cols[0])
+    lam, var = np.full((n, 2), np.nan), np.full((n, 2), np.nan)
+    est.reset()
+    for i in range(n):
+        out = est.update({c: v[i] for c, v in zip(RAW_COLUMNS, cols)})
+        if out is not None:
+            lam[i], var[i] = out[:2], out[2:]
+    est.reset()
+    return lam, var

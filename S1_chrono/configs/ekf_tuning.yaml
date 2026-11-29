@@ -1,0 +1,41 @@
+# EKF tuning (step 5): INPUT settings of src/tune_ekf.py.
+# The tuned result is written to configs/ekf.yaml (do not edit that file by hand).
+
+# Tuning runs: NEW runs, split "training", purpose "ekf_tuning", excitation
+# policy of gen_training.py (settings from configs/training.yaml), never used
+# by the slip MLP. Seeds seed_base + index, in the order of the groups.
+runs:
+  seed_base: 300000
+  per_group: 3
+  groups:
+    - {name: firm,  soil: firm}
+    - {name: sand,  soil: sand}
+    - {name: wet,   soil: wet}
+    - {name: field, field: train_patches}
+
+# Fixed parameters, identical for L0 and L1 (not tuned).
+fixed:
+  dt: 0.01                      # s, sensor period
+  p0_bg: 3.5e-3                 # rad/s, prior std of the gyro bias (0.2 deg/s)
+  sigma_zupt: 1.0e-3            # m/s and rad/s, noise of the standstill update
+  sigma_lambda_default: 0.1     # L1 only: slip std assumed before the estimator window is full
+
+# Stage 1: random search, SAME candidates, ranges and budget for L0 and L1.
+# Objective = mean over tuning runs of (position RMSE / path length).
+search:
+  n_candidates: 60
+  seed: 5
+  ranges:                       # log-uniform [low, high]
+    sigma_odo:  [0.005, 0.2]    # m/s, side-speed noise (L0: total, L1: base encoder part)
+    sigma_gyro: [0.001, 0.02]   # rad/s
+    q_v:        [0.01, 2.0]     # m/s / sqrt(s), random walk of v
+    q_w:        [0.01, 5.0]     # rad/s / sqrt(s), random walk of omega
+    q_bg:       [1.0e-6, 1.0e-3]   # rad/s / sqrt(s), random walk of the gyro bias
+
+# Stage 2: position process noise q_pos (un-modelled lateral sliding). It does
+# not change the position estimate, only its covariance. Same rule for L0 and
+# L1: the smallest grid value whose 95 % ellipse contains the true position in
+# at least `target` of the tuning-run samples (the largest value if none does).
+q_pos:
+  grid: [0.0, 0.002, 0.005, 0.01, 0.015, 0.02, 0.03, 0.05, 0.08, 0.12]   # m / sqrt(s)
+  target: 0.95

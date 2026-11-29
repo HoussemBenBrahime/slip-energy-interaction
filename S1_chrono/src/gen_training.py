@@ -153,7 +153,8 @@ def run_one(args):
             "speed": [float(v) for v in pcfg["speed_range"]], "drawbar_N": drawbar,
             "group": run["group"], "run_index": run["index"], "duration": float(cfg["duration_s"]),
             "terrain_size": [float(v) for v in size], "start_pose": [start[0], start[1], yaw0],
-            "policy": "excitation (gen_training.py)", "sensor_rate_hz": sensors.rate_hz})
+            "policy": "excitation (gen_training.py)", "sensor_rate_hz": sensors.rate_hz,
+            "purpose": run.get("purpose", "slip_training")})
 
         settle = float(pcfg["settle_s"])
         n_steps = int(round(float(cfg["duration_s"]) / sim.step))
