@@ -177,7 +177,10 @@ def all_windows(run_ids, ecfg):
 class EnergyModel:
     """Predicted power and energy per metre. coef: dict with a (per soil), b, c, d."""
 
-    def __init__(self, coef: dict, p_static: float):
+    def __init__(self, coef: dict, p_static: float, lambda_prior: dict | None = None):
+        # lambda_prior[soil]: median lambda_hat of the soil on the fit windows
+        # (key "median_lambda_hat" of the model file); the prior slip of P1's cost map
+        self.lambda_prior = {k: float(v) for k, v in (lambda_prior or {}).items()}
         self.a = {k: float(v) for k, v in coef["a"].items()}
         self.b, self.c, self.d = float(coef["b"]), float(coef["c"]), float(coef["d"])
         self.p_static = float(p_static)
@@ -185,7 +188,7 @@ class EnergyModel:
     @classmethod
     def load(cls, version: str = "v1", variant: str = "full", models_dir: Path | None = None):
         info = json.load(open((models_dir or MODELS_DIR) / f"energy_{version}.json"))
-        return cls(info[variant], info["p_static"])
+        return cls(info[variant], info["p_static"], info.get("median_lambda_hat"))
 
     def power(self, soil, lambda_hat, kappa, F, v):
         """P_hat [W]. Arguments may be scalars or arrays (soil: name or array of names)."""

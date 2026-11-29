@@ -1,0 +1,16 @@
+# Cost map of planner P1 (step 7b): INPUT settings of src/cost_map.py.
+# These parameters are FIXED here (decided in step 7b) and must not be tuned later.
+
+grid: 0.25               # m, same grid as the planner (configs/mission.yaml, asserted)
+window_s: 1.0            # s of driving per online observation (never during the standstill)
+rate_hz: 100.0           # sensor rate
+radius: 1.0              # m, cells within this distance of the observation are updated
+sigma: 0.5               # m, weight w = exp(-d^2 / (2 sigma^2))
+n0: 3.0                  # weight of the prior: cost = (n0*prior + sum(w*o)) / (n0 + sum(w))
+
+# Guards of the observation o = mean(P_meas) / (mean(v_wheel) * (1 - mean(lambda_hat))):
+# a window is skipped (counted, no update) if the denominator is not usable.
+v_min: 0.05              # m/s, minimum mean wheel speed r * mean(meas_w)
+one_minus_lambda_min: 0.05
+
+energy_variant: full     # coefficient set of models/energy_<version>.json (version: configs/energy.yaml)

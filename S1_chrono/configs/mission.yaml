@@ -15,9 +15,15 @@ planner:
 
 goal_tolerance: 0.3            # m, on the ESTIMATED pose
 timeout_factor: 3.0            # timeout = factor x nominal time (straight distance / cruise speed)
+true_success_radius: 0.5       # m, evaluation only: success_true = TRUE final goal error below this
 
 missions:
   test_mission:
     field: test_mission        # configs/field.yaml
     start: [-12.0, 0.0, 0.0]   # x, y, heading (rad)
     goal: [12.0, 0.0]          # x, y
+  test_p1:                     # step 7b, development only (not an experiment mission)
+    field: test_p1
+    start: [-17.0, 0.0, 0.0]
+    goal: [17.0, 0.0]
+    drawbar: 60.0              # N

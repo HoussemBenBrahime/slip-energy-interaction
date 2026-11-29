@@ -29,3 +29,14 @@ test_mission:
   size: [30, 12]
   patches:
     - {x_min: -2.0, x_max: 2.0, y_min: -3.0, y_max: 3.0, soil: sand}
+
+# Development field for planner P1 (step 7b; NOT an experiment field):
+# 40 x 16 m firm. A MAPPED sand strip lies across the straight line from start
+# to goal; an UNMAPPED wet patch (true soil wet, prior soil map says firm,
+# `mapped: false`) lies behind it.
+test_p1:
+  background: firm
+  size: [40, 16]
+  patches:
+    - {x_min: -8.0, x_max: 8.0, y_min: -2.5, y_max: 2.5, soil: sand}
+    - {x_min: 9.0, x_max: 13.0, y_min: -2.0, y_max: 2.0, soil: wet, mapped: false}

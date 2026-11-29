@@ -1,16 +1,20 @@
-"""planner.py - grid path planner. P0 = shortest path.
-
-A* on a regular grid (8-connected), cells closer than `edge_margin` to the
-field edge excluded, followed by smoothing (shortcuts that do not increase the
-path cost) and resampling. It plans from the ESTIMATED pose and is called
-again every replan period.
+"""planner.py - grid path planner: ONE A* for both planners.
 
     planner = GridPlanner(field_size, cfg)
     path = planner.plan(est_pose, goal, cost_map=None)      # (N, 2) points
 
-cost_map = None -> uniform cost, i.e. the shortest path (P0).
-cost_map = array (nx, ny) of cost per metre for every cell -> minimum-cost
-path (how P1 plugs in later; the cost map is P1's own business).
+P0  cost_map = None: uniform cost, i.e. the shortest path (distance).
+P1  cost_map = array (nx, ny) of cost per metre of every cell (from
+    cost_map.py): minimum-cost path.
+
+A* on a regular grid (8-connected); cells closer than `edge_margin` to the
+field edge are excluded. Edge cost = edge length x mean cost of the two cells.
+Heuristic = Euclidean distance x minimum cell cost (admissible). Internally
+the cost map is divided by its minimum, so a uniform cost map is exactly the
+P0 problem (all cells 1.0) and gives exactly P0's path. A* is followed by the
+same smoothing (shortcuts that do not increase the path cost) and resampling
+for both planners. It plans from the ESTIMATED pose and is called again every
+replan period.
 
 The planner never sees the simulator or ground truth: its inputs are the
 estimated pose, the goal and (for P1) a cost map.
@@ -39,6 +43,8 @@ class GridPlanner:
         self.nx = int(math.floor(2 * self.x_lim / self.res + 1e-9)) + 1
         self.ny = int(math.floor(2 * self.y_lim / self.res + 1e-9)) + 1
         self.n_plans = 0
+        self.last_cost = float("nan")        # cost of the last A* cell path (cost-map units)
+        self._ones = np.ones((self.nx, self.ny))
 
     # ---- grid helpers
     def cell(self, x, y):
@@ -55,24 +61,54 @@ class GridPlanner:
         ys = -self.y_lim + self.res * np.arange(self.ny)
         return np.meshgrid(xs, ys, indexing="ij")
 
-    def _line_cost(self, a, b, cost_map):
-        """Cost of the straight segment a -> b (length x mean cost per metre);
-        inf if it leaves the usable area."""
+    def _line_cost(self, a, b, cost):
+        """Cost of the straight segment a -> b (length x mean cost per metre
+        of points sampled every half cell); inf if it leaves the usable area."""
         length = math.hypot(b[0] - a[0], b[1] - a[1])
-        if cost_map is None:
-            inside = all(abs(p[0]) <= self.x_lim + 1e-9 and abs(p[1]) <= self.y_lim + 1e-9
-                         for p in (a, b))
-            return length if inside else math.inf
         n = max(2, int(math.ceil(length / (0.5 * self.res))) + 1)
-        total = 0.0
-        for k in range(n):
-            f = k / (n - 1)
-            x, y = a[0] + f * (b[0] - a[0]), a[1] + f * (b[1] - a[1])
-            if abs(x) > self.x_lim + 1e-9 or abs(y) > self.y_lim + 1e-9:
-                return math.inf
-            i, j = self.cell(x, y)
-            total += cost_map[i, j]
-        return length * total / n
+        f = np.arange(n) / (n - 1)
+        x = a[0] + f * (b[0] - a[0])
+        y = a[1] + f * (b[1] - a[1])
+        if np.any(np.abs(x) > self.x_lim + 1e-9) or np.any(np.abs(y) > self.y_lim + 1e-9):
+            return math.inf
+        i = np.minimum(np.rint((x + self.x_lim) / self.res).astype(int), self.nx - 1)
+        j = np.minimum(np.rint((y + self.y_lim) / self.res).astype(int), self.ny - 1)
+        return length * (float(cost[i, j].sum()) / n)
+
+    def astar(self, s, g, cost):
+        """A* from cell s to cell g on `cost` (array (nx, ny), minimum 1.0).
+        Returns (list of cells from s to g, path cost)."""
+        nx, ny, res = self.nx, self.ny, self.res
+        c = cost.ravel().tolist()
+        gi, gj = g
+        s_idx, g_idx = s[0] * ny + s[1], gi * ny + gj
+        best = [math.inf] * (nx * ny)
+        parent = [-1] * (nx * ny)
+        best[s_idx] = 0.0
+        hypot, push, pop = math.hypot, heapq.heappush, heapq.heappop
+        heap = [(res * hypot(s[0] - gi, s[1] - gj), 0.0, s_idx)]
+        while heap:
+            _, gc, cur = pop(heap)
+            if cur == g_idx:
+                break
+            if gc > best[cur]:
+                continue
+            i, j = divmod(cur, ny)
+            ci = c[cur]
+            for di, dj, w in _NEIGH:
+                ni, nj = i + di, j + dj
+                if not (0 <= ni < nx and 0 <= nj < ny):
+                    continue
+                n = ni * ny + nj
+                ng = gc + w * res * 0.5 * (ci + c[n])
+                if ng < best[n]:
+                    best[n] = ng
+                    parent[n] = cur
+                    push(heap, (ng + res * hypot(ni - gi, nj - gj), ng, n))
+        cells = [g_idx]
+        while cells[-1] != s_idx:
+            cells.append(parent[cells[-1]])
+        return [divmod(k, ny) for k in cells[::-1]], best[g_idx]
 
     # ---- planning
     def plan(self, est_pose, goal, cost_map=None):
@@ -83,44 +119,24 @@ class GridPlanner:
         start_xy = (float(est_pose[0]), float(est_pose[1]))
         goal_xy = (float(goal[0]), float(goal[1]))
         s, g = self.cell(*start_xy), self.cell(*goal_xy)
-        cmin = 1.0 if cost_map is None else float(np.min(cost_map))
-
-        def h(c):                                           # admissible heuristic
-            return cmin * self.res * math.hypot(c[0] - g[0], c[1] - g[1])
-
-        best = {s: 0.0}
-        parent = {}
-        heap = [(h(s), 0.0, s)]
-        while heap:
-            _, gc, c = heapq.heappop(heap)
-            if c == g:
-                break
-            if gc > best.get(c, math.inf):
-                continue
-            ci = 1.0 if cost_map is None else cost_map[c[0], c[1]]
-            for di, dj, w in _NEIGH:
-                n = (c[0] + di, c[1] + dj)
-                if not (0 <= n[0] < self.nx and 0 <= n[1] < self.ny):
-                    continue
-                cn = 1.0 if cost_map is None else cost_map[n[0], n[1]]
-                ng = gc + w * self.res * 0.5 * (ci + cn)
-                if ng < best.get(n, math.inf):
-                    best[n] = ng
-                    parent[n] = c
-                    heapq.heappush(heap, (ng + h(n), ng, n))
-        cells = [g]
-        while cells[-1] != s:
-            cells.append(parent[cells[-1]])
-        pts = [start_xy] + [self.centre(*c) for c in cells[::-1][1:-1]] + [goal_xy]
+        if cost_map is None:
+            cmin, cost = 1.0, self._ones
+        else:
+            cmin = float(np.min(cost_map))
+            assert cost_map.shape == (self.nx, self.ny) and cmin > 0.0
+            cost = cost_map / cmin                          # minimum cell cost = 1.0
+        cells, total = self.astar(s, g, cost)
+        self.last_cost = total * cmin
+        pts = [start_xy] + [self.centre(*c) for c in cells[1:-1]] + [goal_xy]
 
         # smoothing: greedy shortcuts that do not increase the cost
-        seg = [self._line_cost(pts[k], pts[k + 1], cost_map) for k in range(len(pts) - 1)]
+        seg = [self._line_cost(pts[k], pts[k + 1], cost) for k in range(len(pts) - 1)]
         cum = np.concatenate(([0.0], np.cumsum(seg)))
         out, k = [pts[0]], 0
         while k < len(pts) - 1:
             nxt = k + 1
             for m in range(len(pts) - 1, k + 1, -1):
-                if self._line_cost(pts[k], pts[m], cost_map) <= (cum[m] - cum[k]) * (1 + 1e-9) + 1e-12:
+                if self._line_cost(pts[k], pts[m], cost) <= (cum[m] - cum[k]) * (1 + 1e-9) + 1e-12:
                     nxt = m
                     break
             out.append(pts[nxt])

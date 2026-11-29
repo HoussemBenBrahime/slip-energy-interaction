@@ -73,8 +73,11 @@ def load_soil_config(soil_name: str, path: Path | None = None) -> dict:
 
 def load_field_config(field_name: str, path: Path | None = None) -> dict:
     """Read one field from configs/field.yaml. Returns a dict with keys
-    'background' (soil name), 'size' (size_x, size_y) and 'patches' (list of
-    (x_min, x_max, y_min, y_max, soil_name)). Fields are centred at (0, 0)."""
+    'background' (soil name), 'size' (size_x, size_y), 'patches' (list of
+    (x_min, x_max, y_min, y_max, soil_name): the TRUE soil of the simulation)
+    and 'prior_patches' (the patches that are in the PRIOR soil map given to
+    planner P1: all patches except those marked `mapped: false`). Fields are
+    centred at (0, 0)."""
     with open(path or CONFIG_DIR / "field.yaml") as f:
         fields = yaml.safe_load(f)
     if field_name not in fields:
@@ -84,7 +87,9 @@ def load_field_config(field_name: str, path: Path | None = None) -> dict:
                 float(p["y_max"]), str(p["soil"])) for p in raw.get("patches") or []]
     return {"background": str(raw["background"]),
             "size": (float(raw["size"][0]), float(raw["size"][1])),
-            "patches": patches}
+            "patches": patches,
+            "prior_patches": [q for q, p in zip(patches, raw.get("patches") or [])
+                              if p.get("mapped", True)]}
 
 
 class FieldSoil(veh.SoilParametersCallback):
@@ -255,8 +260,9 @@ class SkidSteerSim:
     def soil_at(self, x: float, y: float) -> str:
         """Name of the soil at world position (x, y): the first patch of the
         field that contains the point, otherwise the background soil (or the
-        uniform soil when no field is used). This is the soil MAP (later given
-        to the planner); it is not a sensor reading."""
+        uniform soil when no field is used). This is the TRUE soil of the
+        simulation (logging / evaluation); the planner gets the PRIOR map
+        ('prior_patches' of load_field_config), not this."""
         if self.field is not None:
             for x0, x1, y0, y1, name in self.field["patches"]:
                 if x0 <= x <= x1 and y0 <= y <= y1:

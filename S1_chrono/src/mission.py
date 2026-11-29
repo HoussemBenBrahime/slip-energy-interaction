@@ -3,8 +3,10 @@ planner + controller, at 100 Hz.
 
     run_mission(field, mission, L, P, seed, drawbar, split, run_id)
 
-Conditions: L in {"L0", "L1"} (EKF mode), P in {"P0"} (P1 is added in a later
-step). Everything else is identical: robot, soil, sensors (same seed -> same
+Conditions: L in {"L0", "L1"} (EKF mode), P in {"P0", "P1"} (planner; the
+reference variant "P1static" = P1 without online updates is not part of the
+2 x 2 design). P0 and P1 use the same A*, replan period, smoothing and
+margin; P1 plans on the cost map of cost_map.py. Everything else is identical: robot, soil, sensors (same seed -> same
 noise), frozen slip estimator (runs in ALL conditions), controller, settings.
 
 Information flow (PROJECT_CONTEXT rule 2)
@@ -12,7 +14,8 @@ Information flow (PROJECT_CONTEXT rule 2)
     sim --Sensors--> meas (meas_* / cmd_* only)
     meas -> slip estimator -> (lambda_hat, sigma2)
     meas, (lambda_hat, sigma2) -> EKF -> estimated pose
-    estimated pose, goal -> planner -> path
+    P1 only: meas, lambda_hat, estimated position -> cost map
+    estimated pose, goal (P1: + cost map) -> planner -> path
     estimated pose, path -> controller -> wheel commands -> sim
 The four components never receive the simulator object or a true_* value;
 `guard()` asserts this on every tick and the keys each component received are
@@ -29,6 +32,9 @@ true_path_length_m      TRUE path length of the mission phase
 energy_J                TRUE E_motor + E_static over the mission phase
 energy_per_true_metre   energy_J / true_path_length_m
 mission_time_s          duration of the mission phase
+success_true            true_goal_error_m < true_success_radius (configs/mission.yaml)
+E_progress              energy_J / (D0 - true_goal_error_m), D0 = TRUE distance
+                        to the goal at the start of the mission phase
 The mission phase starts when the standstill ends; the standstill is the same
 in all conditions and its energy is reported separately.
 """
@@ -47,9 +53,11 @@ from logger import RunLogger
 from slip_estimator import SlipEstimator, load_estimator_config
 from ekf import EKF, load_ekf_params
 from planner import GridPlanner
+from cost_map import CostMap, PriorMap, load_cost_map_config
 from controller import PurePursuit
 
 CONDITIONS = {("L0", "P0"): "A", ("L1", "P0"): "B", ("L0", "P1"): "C", ("L1", "P1"): "D"}
+PLANNERS = ("P0", "P1", "P1static")      # P1static: reference only, not part of the 2 x 2
 ALLOWED_PREFIXES = ("meas_", "cmd_", "est_", "plan_")
 
 
@@ -69,8 +77,8 @@ def guard(component: str, inputs: dict, seen: dict):
 def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: float,
                 split: str, run_id: str) -> dict:
     """Run one closed-loop mission and log it. Returns the outcome dict."""
-    if P != "P0":
-        raise NotImplementedError("only planner P0 exists so far (P1 comes in a later step)")
+    if P not in PLANNERS:
+        raise ValueError(f"P must be one of {PLANNERS}")
     wall0 = time.time()
     import torch
     torch.set_num_threads(1)
@@ -101,11 +109,19 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
     ekf.reset(*start)                       # known start pose from the mission definition
     planner = GridPlanner(field_cfg["size"], mcfg["planner"])
     ctrl = PurePursuit(mcfg["controller"], sim.track, sim.wheel_radius, dt)
+    cmap = None
+    if P != "P0":
+        from energy_model import EnergyModel, load_energy_config
+        ccfg = load_cost_map_config()
+        assert float(ccfg["grid"]) == float(mcfg["planner"]["grid"]), "cost-map grid != planner grid"
+        emodel = EnergyModel.load(load_energy_config()["version"], ccfg["energy_variant"])
+        cmap = CostMap(PriorMap.from_field(field_cfg), emodel, drawbar, cruise,
+                       planner.cell_centres(), sim.wheel_radius, ccfg)
 
     log = RunLogger(run_id, split, {
         "seed": int(seed), "field": field, "soil": None, "speed": cruise,
         "drawbar_N": float(drawbar), "mission": mission, "L": L, "P": P,
-        "condition": CONDITIONS[(L, P)], "start_pose": list(start), "goal": list(goal),
+        "condition": CONDITIONS.get((L, P), f"{L}_{P}"), "start_pose": list(start), "goal": list(goal),
         "standstill_s": standstill, "timeout_s": timeout, "nominal_time_s": nominal_time,
         "terrain_size": list(sim.terrain_size), "purpose": "mission",
         "slip_estimator_version": est.info["version"]})
@@ -119,6 +135,7 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
     status = "timeout"
     t_end_mission = None
     start_row = None                         # truth at the end of the standstill
+    d0 = None                                # TRUE distance to the goal at the mission start
     n_ticks = int(round((standstill + timeout) / dt))
     for k in range(n_ticks):
         sim.set_wheel_speeds(w_l, w_r)
@@ -128,6 +145,8 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
         if start_row is None and t >= standstill - 1e-9:
             sim.set_drawbar(drawbar)         # implement load from the end of the standstill
             start_row = (sim.energy_motor, sim.energy_static, t)
+            tx0, ty0, _ = sim.pose()         # evaluation only
+            d0 = math.hypot(goal[0] - tx0, goal[1] - ty0)
 
         # ---- robot software, sensors only
         meas = sensors.read(t)
@@ -141,15 +160,31 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
         driving = t >= standstill - 1e-9
         reached = driving and math.hypot(goal[0] - ex, goal[1] - ey) <= tol
         if driving and not reached:
+            if P == "P1":                    # online learning (P1static: prior only)
+                cm_in = {**meas, "est_x": ex, "est_y": ey,
+                         "est_lambda_L": lam[0] if lam is not None else float("nan"),
+                         "est_lambda_R": lam[1] if lam is not None else float("nan")}
+                guard("cost_map", cm_in, seen)
+                cmap.add_sample(cm_in)
             if t >= next_plan_t - 1e-9:
-                guard("planner", {"est_pose": (ex, ey, eth), "plan_goal": goal}, seen)
-                path = planner.plan((ex, ey, eth), goal, cost_map=None)
+                tp0 = time.perf_counter()
+                if cmap is None:
+                    guard("planner", {"est_pose": (ex, ey, eth), "plan_goal": goal}, seen)
+                    path = planner.plan((ex, ey, eth), goal, cost_map=None)
+                else:
+                    cost = cmap.cost()
+                    guard("planner", {"est_pose": (ex, ey, eth), "plan_goal": goal,
+                                      "est_cost_map": cost}, seen)
+                    path = planner.plan((ex, ey, eth), goal, cost_map=cost)
+                plan_ms = 1e3 * (time.perf_counter() - tp0)
                 ctrl.set_path(path)
                 plan_id += 1
                 next_plan_t += replan_period
                 seg = np.hypot(np.diff(path[:, 0]), np.diff(path[:, 1]))
                 plan_events.append({"t": round(t, 2), "plan_id": plan_id, "n_points": len(path),
                                     "length_m": float(seg.sum()),
+                                    "plan_cost": float(planner.last_cost),
+                                    "plan_ms": plan_ms,       # wall time, not an outcome
                                     "from_est": [ex, ey], "to": list(goal)})
             guard("controller", {"est_pose": (ex, ey, eth), "plan_path": None}, seen)
             w_l, w_r = ctrl.command(ex, ey, eth)
@@ -194,10 +229,14 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
     e0_motor, e0_static, t0 = start_row
     energy = (sim.energy_motor - e0_motor) + (sim.energy_static - e0_static)
     tx, ty, _ = sim.pose()
+    goal_err = math.hypot(goal[0] - tx, goal[1] - ty)
     outcome = {
         "status": status,
         "success": status == "success",
-        "true_goal_error_m": math.hypot(goal[0] - tx, goal[1] - ty),
+        "success_true": goal_err < float(mcfg["true_success_radius"]),
+        "true_start_goal_distance_m": d0,
+        "E_progress": energy / (d0 - goal_err) if d0 - goal_err > 1e-6 else float("nan"),
+        "true_goal_error_m": goal_err,
         "est_goal_error_m": math.hypot(goal[0] - ex, goal[1] - ey),
         "true_path_length_m": path_len,
         "energy_J": energy,
@@ -212,5 +251,13 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
     log.meta["wall_time_s"] = time.time() - wall0      # not part of the outcome
     log.meta["plan_events"] = plan_events
     log.meta["component_inputs"] = {c: sorted(keys) for c, keys in seen.items()}
+    if cmap is not None:                     # P1's map at the end of the run (figure, checks)
+        obs = np.array(cmap.observations).reshape(-1, 3)
+        np.savez(log.dir / f"{run_id}_costmap.npz", X=cmap.X, Y=cmap.Y, prior=cmap.prior,
+                 cost=cmap.cost(), sum_w=cmap.sum_w, observations=obs)
+        log.meta["cost_map"] = {"prior_cost_by_soil": cmap.prior_cost_by_soil,
+                                "lambda_prior": cmap.lambda_prior,
+                                "n_observations": len(cmap.observations),
+                                "n_windows_skipped": cmap.n_skipped}
     log.close(finished=status != "left_field")
     return outcome
