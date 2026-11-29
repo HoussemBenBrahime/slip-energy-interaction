@@ -98,6 +98,7 @@ def make_field(seed: int, patch_soil_mode: str, drawbar: float, cfg: dict | None
             "patch_soil_mode": patch_soil_mode, "drawbar": float(drawbar),
             "background": str(cfg["background"]),
             "size": (float(cfg["size"][0]), float(cfg["size"][1])),
+            "headland": (float(cfg["headland"][0]), float(cfg["headland"][1])),
             "patches": patches, "prior_patches": prior, "unmapped": unmapped,
             "start": (start_xy[0], start_xy[1], heading), "goal": goal, "n_draws": n_draws}
 

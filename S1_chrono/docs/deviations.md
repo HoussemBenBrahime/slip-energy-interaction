@@ -420,6 +420,70 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 
 ---
 
+### D22. Primary outcome and analysis of I changed before the freeze — 2026-11-29
+
+- **Decided by Houssem after the pilot and before any experiment run.** The
+  pilot is discarded. Reason: a VALIDITY flaw, not the direction of an effect.
+- **Primary outcome.** `E_progress` compares the conditions over different
+  stretches of the field (in the pilot A and C stop 2-7 m short of the goal).
+  New primary outcome, per field f and condition c: progress p_c(t) =
+  projection of the TRUE position minus start onto the unit vector
+  start -> goal (mission phase); P_f = min over A-D of max_t p_c(t); t_c =
+  first time with p_c(t) >= P_f; e_c = (mission-phase energy E_motor +
+  E_static at t_c) / P_f [J/m]. If P_f <= 0 the field is excluded and
+  reported. `E_progress` becomes a secondary outcome. Code: `src/outcomes.py`.
+- **Answers to the open points of the draft:** leaving the terrain = timeout
+  (failure); along / cross-track errors analysed as absolute values, signed
+  means also reported; Level 3 uses the SAME 8 field geometries (seeds
+  600000-600007) in every (soil, load) cell, field is a random effect; SESOI
+  from the pilot mean of A for n and from the Level 2 mean of A for the
+  decision; H2: weighted regression (1 / SE^2) of the SIGNED I_cell on the
+  mean measured true slip in patches, supported if the slope's 95 % CI
+  excludes 0 AND its sign equals the sign of the mean Level 3 I.
+- **Seeds.** Experiment seeds are 500000-699999; PROJECT_CONTEXT updated.
+- **Confidence interval of I: correction of the error term (decided by
+  Houssem on 2026-11-29 for consistency with the paired design and the
+  sample-size rule, not for direction; question raised by the assistant
+  while testing `src/analyze.py` on the pilot).** Applied everywhere:
+  Level 2 CI of I and of ln(DA / CB) from the per-field contrasts
+  (one-sample t, n - 1 df); Level 3 I_cell and its SE from the per-field
+  contrasts of the 8 fields of the cell (t, 7 df), H2 regression weights
+  1 / SE_cell^2; main effects of L and P from per-field contrasts; the
+  random-intercept mixed model stays as a secondary table only. Background: the
+  sample-size rule uses the SD of the per-field contrast I_f, but the model
+  of the draft, `e ~ L * P + (1 | field)`, has a random intercept only: its
+  SE of I also contains the field-to-field variation of the L and P effects
+  and is several times larger, so n from the rule would not give the planned
+  power. Decision: the 95 % / 90 % CI of I comes from the per-field
+  contrasts (mean of I_f, SD / sqrt(n), t with n - 1 df); the mixed model is
+  reported alongside and is not used for a decision. This choice was made
+  after seeing pilot output; it changes the error term, not the estimate,
+  and the decision rule is unchanged.
+- **Field 700001 (pilot), report only** (`src/diag_plan_replay.py`,
+  `logs/v3/diag_plan_replay_700001.txt`): the P1 planned path equals the P0
+  path at every replan (C: 101 of 101, D: 122 of 122; the replay reproduces
+  the logged plan events exactly), and every logged column of C equals A and
+  of D equals B. The zero contrast of that field is therefore genuine.
+- **Pre-freeze design fix: firm headland (decided by Houssem on 2026-11-29,
+  not result-driven; it removes censoring and, if anything, helps L0).** A
+  smoke run before the freeze (seed 900001, condition A, sand field, 20 N,
+  split diag) ended with `left_field`: L0's calibrated radius underestimates
+  distance at low load, the robot was 2.6 m past the goal at the terrain
+  edge while its estimate was still 1.7 m before the goal. Fix: the
+  SIMULATED terrain of a generated field is extended with firm soil, 10 m
+  beyond each end in x and 5 m on each side in y (`headland` in
+  `configs/fieldgen.yaml`; 60 x 30 m). Field, patches, start, goal, prior
+  map, all conditions and the planner's 1.5 m edge margin (40 x 20 m field)
+  are unchanged. `left_field` now means leaving the extended terrain and
+  stays a failure. Smoke run repeated: status `success`, true final goal
+  error 4.220 m (along -4.215 m, cross -0.200 m); wall time 199 s against
+  201 s before; the two other smoke runs (D wet 20 N, P1static mixed 60 N)
+  177 s against 185 s and 198 s against 198 s, same mission times. Fields
+  of `configs/field.yaml` (steps 7a, 7b) have no headland. The pilot was run
+  without the headland; no pilot run left the field.
+- **Placeholders filled by their rules:** n = 30 (n_sup 3, n_tost 3 on the
+  primary outcome, floor 30); top load 80 N (0 of 4 timeouts).
+
 ## Part B — Changes to verification checks
 
 ### C1. Step 5 check (c) → (c') — 2026-11-29
@@ -578,6 +642,7 @@ that the record is complete. None changes a check.
 | 2026-11-29 | 7c (field generator) | `make_field`: the start heading points at the goal; geometry and soil labels come from two separate random streams of the seed, so the "mixed", "sand" and "wet" fields of one seed have the same patches; a rejected draw re-draws the whole patch set; generator test seeds 900000-900999; the field is passed to `run_mission` as a dict (mission `None`) and stored in the run json as `field_def`. | Not specified. |
 | 2026-11-29 | 7c (mission outcomes) | New outcome keys: `along_track_error_m` (positive = short of the goal), `cross_track_error_m` (positive = left of the start->goal line), `true_path_in_patches_m`, `true_slip_mean_in_patches` (`None` if the robot never entered a patch). `true_success_radius` changed from 0.5 m to 1.0 m (`configs/mission.yaml`), descriptive only. | D21b and the pre-registration ask for these outcomes; signs and the `None` convention are not specified. |
 | 2026-11-29 | 7c (pilot) | Print-only fix before the pre-registration commit: the per-run table of `src/pilot.py` crashed on a run with `true_slip_mean_in_patches = None`; it now prints "-". Found when preparing the smoke test (seed 900000, split diag, used only for "the code runs"); no mission code and no number is affected. The first smoke launch failed before any mission started (started from stdin, which the spawned workers cannot import) and was repeated from a script file. Field generator, mission changes and pilot scripts were committed with the own message "Step 7c: field generator, mission outcomes, pilot scripts". | Confirmed by Houssem on 2026-11-29: bugs found by the smoke test are fixed, re-tested and recorded before the pre-registration commit. No commit message was given for this code. |
+| 2026-11-29 | D22 / freeze | Own choices in the frozen analysis: (1) e_c uses the first logged 100 Hz row with p_c >= P_f, no interpolation; start and unit vector from the mission definition; energy counted from the first mission row. (2) SESOI = 2 % of the mean of the PRIMARY outcome e of A (the draft said E_progress, which was the primary outcome then). (3) Formulas of the per-field main effects: L_f = (B + D - A - C) / 2, P_f = (C + D - A - B) / 2; the per-field method is also used for I of the secondary outcomes. (4) Mixed model reported alongside: MixedLM REML, optimisers tried in the order lbfgs, bfgs, powell, nm; fallback OLS with field fixed effects, labelled. (5) "Mean Level 3 I" = unweighted mean of the 8 cell estimates; the slope CI is the t interval of WLS. (6) `src/analyze.py --pilot-test` executes the P1static and Level 3 code paths with stand-ins made from pilot runs (D runs relabelled; artificial cells of 2 fields), all labelled "PILOT - DISCARDED - CODE TEST"; `results/pilot_test/` is git-ignored. (7) `src/power_analysis.py`: scipy's noncentral t returns NaN for large noncentrality (it printed n_sup = 9 and power "nan"); the defining integral is now used in that case (agrees with scipy to 1e-9 where scipy works; n_sup = 3; n = 30 in both cases). (8) `src/run_experiment.py`, `configs/experiment.yaml` and `src/prereg_hashes.py` are part of the frozen commit, because the runner must be in the commit it checks; run ids `L2_<cond>_<seed>` and `L3_<soil>_<load>N_<cond>_<seed>`. | Not specified, or needed to make the plan executable. |
 
 ## Part E — Known limitations carried forward
 

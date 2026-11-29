@@ -2,3 +2,4 @@ S1_chrono/data/
 S1_chrono/logs/
 __pycache__/
 *.parquet
+S1_chrono/results/pilot_test/

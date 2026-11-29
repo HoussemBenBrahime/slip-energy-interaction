@@ -25,7 +25,8 @@ The four components never receive the simulator object or a true_* value;
 `guard()` asserts this on every tick and the keys each component received are
 written to the run json ("component_inputs"). The TRUE state is used only by
 the logger, by the outcome evaluation at the end, and by one simulator-level
-safety stop (robot about to leave the terrain -> run aborted, not a success).
+safety stop (robot about to leave the SIMULATED terrain = field + headland
+of a generated field, D22 -> run aborted with status left_field, a failure).
 
 Outcome definitions (written to the run json, "outcome")
 --------------------------------------------------------
@@ -142,6 +143,7 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
         "terrain_size": list(sim.terrain_size), "purpose": "mission",
         "slip_estimator_version": est.info["version"],
         "field_def": {"background": field_cfg["background"], "size": list(field_cfg["size"]),
+                      "headland": list(field_cfg.get("headland", (0.0, 0.0))),
                       "patches": [list(p) for p in field_cfg["patches"]],
                       "prior_patches": [list(p) for p in field_cfg["prior_patches"]],
                       "unmapped": list(field_cfg.get("unmapped", [])),

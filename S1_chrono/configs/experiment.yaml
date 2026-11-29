@@ -1,0 +1,17 @@
+# Experiment design (docs/preregistration.md): INPUT of src/run_experiment.py.
+# Frozen with the pre-registration; not changed afterwards.
+
+workers: 24                    # parallel runs, one core each (OMP_NUM_THREADS=1)
+
+level2:                        # H1: 4 conditions + reference P1static on every field
+  n_fields: 30                 # from the sample-size rule (src/power_analysis.py on the pilot)
+  seed0: 500000                # field seed = sensor seed = seed0 + k, k = 0 ... n_fields - 1
+  patch_soil_mode: mixed
+  drawbar: 60.0                # N
+  conditions: [A, B, C, D, P1static]
+
+level3:                        # H2: every (soil, load) cell uses the SAME 8 field geometries
+  seeds: [600000, 600001, 600002, 600003, 600004, 600005, 600006, 600007]
+  patch_soil_modes: [sand, wet]
+  drawbars: [20.0, 40.0, 60.0, 80.0]   # N; top load from the feasibility rule
+  conditions: [A, B, C, D]

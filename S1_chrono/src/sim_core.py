@@ -152,6 +152,11 @@ class SkidSteerSim:
                     f"'{self.field['background']}' of field '{self.field_name}'")
             soil_name = self.field["background"]
             terrain_size = self.field["size"]
+            # headland (generated fields, D22): background soil simulated beyond the
+            # field, hx beyond each end in x and hy on each side in y. The field
+            # itself (patches, planner area) keeps its size.
+            hx, hy = self.field.get("headland", (0.0, 0.0))
+            terrain_size = (float(terrain_size[0]) + 2.0 * float(hx), float(terrain_size[1]) + 2.0 * float(hy))
         self.terrain_size = (float(terrain_size[0]), float(terrain_size[1]))
         self.soil_name = soil_name
         self.step = float(step)

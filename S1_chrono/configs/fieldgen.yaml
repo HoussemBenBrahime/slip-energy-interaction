@@ -3,6 +3,10 @@
 
 background: firm
 size: [40.0, 20.0]            # m, centred at (0, 0)
+headland: [10.0, 5.0]         # m, firm soil simulated BEYOND the field: this far beyond each end in x
+                              # and on each side in y (D22). Simulated terrain = 60 x 30 m. The field,
+                              # patches, start, goal, prior map and the planner grid are unchanged; a
+                              # robot that overshoots the goal is then measured, not cut off.
 
 start_x: -17.0                # start (start_x, y0), goal (goal_x, y1)
 goal_x: 17.0
