@@ -30,3 +30,5 @@ split:
 
 window_s: 1.0          # non-overlapping windows over the driving phase (after the standstill)
 soils: [firm, sand, wet]
+edge_min_m: 0.5        # D15: fit windows containing a row with the chassis closer than this
+                       # to the terrain edge are excluded from the fit

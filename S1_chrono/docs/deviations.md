@@ -276,6 +276,51 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   verify_step7a.py, field `test_mission`) is brought back to `main` in the
   same commit, without the v2 results (`configs/ekf.yaml`, figures).
 
+### D15. Step 4a check (b) failed on the v3 data — accepted; edge rows excluded from all training — 2026-11-29
+
+- **What failed:** `verify_step4a.py` check (b) ("robot stayed >= 0.5 m
+  inside the terrain in 100 % of rows") on the v3 step-command data: run
+  `train_firm_006` (seed 100006, drawbar 27.1 N) came within 0.395 m of the
+  terrain edge for 2.5 s (t = 46.86-49.34 s; 249 of 900 000 rows). It stayed
+  on the terrain and finished normally. All other 149 runs are >= 0.5 m
+  inside (`logs/v3/verify_step4a.txt`).
+- **Cause (Houssem; not tested by a separate run):** wider avoidance turns on
+  the patched simulator (chi about 1.62; step 2 re-run), with the unchanged
+  boundary rule (3 m zone, commanded radii 0.8 / 1.0 m).
+- **Decision (Houssem):** accepted. The check is not changed. The data are not
+  regenerated (same seeds and scripts as v1 / v2).
+- **New general rule for ALL training:** rows with the chassis closer than
+  0.5 m to the terrain edge are excluded from the training labels.
+- **Implementation:** `labels.edge_min_m: 0.5` in `configs/estimator.yaml`
+  and `edge_min_m: 0.5` in `configs/energy.yaml`. `train_slip.py`: the labels
+  of such rows are set to NaN in the data loader (in-distribution train and
+  validation runs and the LOSO folds); `energy_model.py`: a 1 s fit window
+  containing such a row is dropped from the fit. Both print the number of
+  excluded rows per run set. Evaluation (test runs, held-out and high-load
+  energy runs, all verify scripts) excludes nothing (choice of the
+  assistant, Part D).
+
+### D16. Step 4b checks (i), (j): limits scaled by the median-slip ratio — decided BEFORE training v3 — 2026-11-29
+
+- **Decided by Houssem before `slip_mlp_v3` was trained** (and before the v3
+  closed-loop data were generated).
+- **What:** the limits of `verify_step4b.py` checks (i) and (j) are scaled,
+  per soil, by the ratio of the median true slip patched / unpatched from the
+  two `verify_step4a.py` outputs (line (f)): firm 0.1247 / 0.0718, sand
+  0.2527 / 0.1464, wet 0.3980 / 0.2685. New limits: (i) firm 0.043, sand
+  0.043, wet 0.052; (j) firm 0.026, sand 0.026, wet 0.037.
+- **Why:** P1's cost error depends on the slip error relative to slip; the old
+  absolute limits were set on the unpatched physics with about 1.5-1.7 times
+  less slip.
+- **Implementation:** the scaled values are computed in `verify_step4b.py`
+  from `logs/v3/verify_step4a.txt` and `logs/verify_step4a_unpatched.txt`
+  (old limit x ratio, rounded to 3 decimals) and the ratio is printed. The old
+  absolute limits (0.025 / 0.025 / 0.035 and 0.015 / 0.015 / 0.025) are
+  printed next to them as REPORT ONLY. The unpatched output was produced by
+  running the same `verify_step4a.py` on `data/archive_unpatched/training_runs`
+  (new option `--train-dir`; all 8 checks pass there, medians 0.0718 /
+  0.1464 / 0.2685 as recorded in step 4a).
+
 ---
 
 ## Part B — Changes to verification checks
@@ -322,6 +367,14 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   held-out soil" (failed for v2 on firm, accepted as D11).
 - **Revised:** report only from the v3 re-run on; decided before running
   (D14). Reason: the experiment uses trained soils only (D3, D11).
+
+### C5. Step 4b checks (i), (j): limits scaled — 2026-11-29
+
+- **Original:** (i) instantaneous MAE <= 0.025 firm / sand, <= 0.035 wet;
+  (j) MAE of 2 s averages <= 0.015 firm / sand, <= 0.025 wet.
+- **Revised (D16, decided before training v3):** old limit x median true slip
+  patched / unpatched per soil: (i) 0.043 / 0.043 / 0.052; (j) 0.026 / 0.026 /
+  0.037. The old limits are printed as report only.
 
 ---
 
@@ -373,6 +426,13 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   wrong (no compaction-dependent strength gain in SCM, shorter contact patch
   in the rut). Explanation and measured contact lengths: D13.
 
+### F5. Step 4a check (b) failed on the v3 data — accepted — 2026-11-29
+
+- **Check:** robot stayed >= 0.5 m inside the terrain in 100 % of rows.
+  **Result:** minimum 0.395 m, 249 of 900 000 rows (one run).
+- **Decision (Houssem):** accepted, check not changed, data not regenerated;
+  edge rows are excluded from all training labels (D15).
+
 ### Note on accepted failures — 2026-11-29
 
 From pre-registration (step 7b) on, pass criteria are fixed before running
@@ -398,6 +458,7 @@ that the record is complete. None changes a check.
 | 2026-11-29 | 5 | Position process noise `q_pos`, set in a second tuning stage by a 95 % containment rule, same rule for both modes. | The position-RMSE objective cannot set a covariance. |
 | 2026-11-29 | 5 | `chi_cal` calibrated against the TRUE yaw rate of the tuning runs. | Calibration step, tuning runs only. |
 | 2026-11-29 | 6 | Held-out split of the energy-fit runs is stratified: one run per group plus two more from distinct groups (seeded). Drawbar load F is used as a model feature as a known run setting. Window soil = majority soil under the robot (true position, offline calibration only). | Not specified; a plain random draw of 6 could leave a soil without a held-out run. |
+| 2026-11-29 | 4b, 6 (v3) | D15 edge rule: applied to training / validation labels and energy FIT windows only; a fit window with any edge row is dropped whole; evaluation data are not filtered. `verify_step4a.py` got `--train-dir` / `--figure` to produce the unpatched 4a output for D16. | D15 says "training labels"; evaluation should see all rows. No saved unpatched 4a output existed. |
 
 ## Part E — Known limitations carried forward
 

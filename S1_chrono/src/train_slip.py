@@ -73,12 +73,25 @@ def run_table():
     return pd.DataFrame(rows)
 
 
+def edge_distance(df, meta_path):
+    """Distance of the chassis to the nearest terrain edge [m] for every row
+    (true position; used only to drop TRAINING LABELS near the edge, D15)."""
+    size = json.load(open(meta_path))["terrain_size"]
+    return np.minimum(size[0] / 2 - df.true_x.abs().to_numpy(),
+                      size[1] / 2 - df.true_y.abs().to_numpy())
+
+
 class RunCache:
     """Loads each run once: sensor inputs (N, 9), labels (N, 2) and, for
     evaluation only, time since the last command change and the true soil."""
 
-    def __init__(self, label_cfg, folder=TRAIN_DIR):
+    def __init__(self, label_cfg, folder=TRAIN_DIR, edge_min_m=None):
+        """edge_min_m (D15, training only): labels of rows where the chassis is
+        closer than this to the terrain edge are set to NaN, so these rows are
+        never used as training / validation samples. None = no exclusion
+        (evaluation scripts)."""
         self.label_cfg, self.folder, self._c = label_cfg, folder, {}
+        self.edge_min_m = edge_min_m
 
     def get(self, run_id):
         if run_id not in self._c:
@@ -88,9 +101,16 @@ class RunCache:
             change[1:] = np.any(cmd[1:] != cmd[:-1], axis=1)
             idx = np.arange(len(df))
             last = np.maximum.accumulate(np.where(change, idx, 0))
+            y = slip_labels(df, self.label_cfg)                  # labels (true slip)
+            n_edge = 0
+            if self.edge_min_m is not None:
+                near = edge_distance(df, self.folder / f"{run_id}.json") < self.edge_min_m
+                n_edge = int((near & np.isfinite(y).all(axis=1)).sum())
+                y[near] = np.nan
             self._c[run_id] = {
                 "base": base_features(df),                       # sensors only
-                "y": slip_labels(df, self.label_cfg),            # labels (true slip)
+                "y": y,
+                "n_rows": len(df), "n_edge_excluded": n_edge,
                 "t": df["t"].to_numpy(),
                 "since_change_s": (idx - last) / 100.0,
                 "true_soil": df["true_soil"].to_numpy(),
@@ -267,7 +287,18 @@ def main():
           f"in-distribution train/val/test = "
           f"{len(ind['train'])}/{len(ind['val'])}/{len(ind['test'])}", flush=True)
 
-    cache = RunCache(cfg["labels"])
+    edge_min = float(cfg["labels"]["edge_min_m"])
+    cache = RunCache(cfg["labels"], edge_min_m=edge_min)
+    # D15: rows closer than edge_min_m to the terrain edge are not used as labels
+    print(f"rows excluded from the labels (chassis closer than {edge_min:g} m to the terrain "
+          f"edge, D15), per run set:")
+    for name, ids in (("in-distribution train", ind["train"]), ("in-distribution validation", ind["val"])) \
+            + tuple((f"LOSO '{h}' {k}", f[k]) for h, f in splits["loso"].items() for k in ("train", "val")):
+        rs = [(rid, cache.get(rid)) for rid in ids]
+        hit = {rid: r["n_edge_excluded"] for rid, r in rs if r["n_edge_excluded"]}
+        print(f"  {name:<28}{len(ids):>4} runs, {sum(r['n_rows'] for _, r in rs):>8} rows, "
+              f"excluded {sum(hit.values()):>5}  {hit if hit else ''}", flush=True)
+    print("  (test runs are not loaded here; evaluation scripts do not exclude rows)", flush=True)
 
     # ---- 1. window selection on validation NLL
     print("window search (in-distribution train -> validation NLL):", flush=True)

@@ -27,6 +27,8 @@ labels:
                            # (11 samples at 100 Hz: t - 0.05 s ... t + 0.05 s)
   clip: [-0.5, 1.0]        # applied after smoothing
   # only rows with label_valid = True are used
+  edge_min_m: 0.5          # D15: rows with the chassis closer than this to the terrain edge
+                           # are excluded from the training / validation labels
 
 mlp:
   hidden: [64, 64]

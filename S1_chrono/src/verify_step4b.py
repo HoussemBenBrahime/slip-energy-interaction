@@ -9,6 +9,10 @@ Nothing is trained or tuned here.
 From v2 on (step 4c) it also evaluates the closed-loop-style held-out test set
 (24 runs, purpose "mlp_test_cl", never used for training, validation or any
 choice): checks (i) and (j), with the archived v1 printed side by side.
+From v3 on (D16) the limits of (i) and (j) are the old absolute limits scaled
+by the ratio of the median true slip patched / unpatched per soil, computed
+here from the two saved verify_step4a.py outputs; the old limits are printed
+as report only.
 
 Usage:  python src/verify_step4b.py
 """
@@ -40,10 +44,33 @@ DR_RUNS = {f"{soil}_R{rad:g}": dict(soil=soil, radius=rad, seed=200000 + i, dura
                                            for r in (1.0, 1.5))}
 DRAWBAR_BINS = [(0, 25), (25, 50), (50, 80)]
 # closed-loop-style test set: limits of checks (i) and (j), per soil under the robot
-CL_LIMIT_INSTANT = {"firm": 0.025, "sand": 0.025, "wet": 0.035}
-CL_LIMIT_2S = {"firm": 0.015, "sand": 0.015, "wet": 0.025}
+# OLD absolute limits (set on the unpatched simulator). From D16 on they are REPORT
+# ONLY; the blocking limits are these values scaled by the ratio of the median true
+# slip, patched / unpatched, per soil, read from the two verify_step4a outputs below.
+CL_LIMIT_INSTANT_OLD = {"firm": 0.025, "sand": 0.025, "wet": 0.035}
+CL_LIMIT_2S_OLD = {"firm": 0.015, "sand": 0.015, "wet": 0.025}
+STEP4A_OUT = {"unpatched": ROOT / "logs" / "verify_step4a_unpatched.txt",
+              "patched": ROOT / "logs" / "v3" / "verify_step4a.txt"}
 CL_AVG_S = 2.0
 GROUPS = ["firm", "sand", "wet", "field"]
+
+
+def median_slip_4a(path):
+    """Median true slip per soil from line (f) of a saved verify_step4a.py output."""
+    import re
+    line = [l for l in Path(path).read_text().splitlines()
+            if l.startswith("(f) median true slip")]
+    assert len(line) == 1, f"{path}: line (f) not found"
+    return {s_: float(v) for s_, v in re.findall(r"(firm|sand|wet) ([\d.]+)", line[0])}
+
+
+def scaled_cl_limits():
+    """D16: limits of checks (i), (j) = old limit * median slip patched / unpatched,
+    per soil, rounded to 3 decimals. Returns (ratio, limit_i, limit_j, medians)."""
+    med = {k: median_slip_4a(p) for k, p in STEP4A_OUT.items()}
+    ratio = {s_: med["patched"][s_] / med["unpatched"][s_] for s_ in CL_LIMIT_INSTANT_OLD}
+    return (ratio, {s_: round(CL_LIMIT_INSTANT_OLD[s_] * ratio[s_], 3) for s_ in ratio},
+            {s_: round(CL_LIMIT_2S_OLD[s_] * ratio[s_], 3) for s_ in ratio}, med)
 
 
 # ====================================================================== diag runs
@@ -109,6 +136,7 @@ def main():
     torch.set_num_threads(1)
     cfg = load_estimator_config()
     version = cfg["version"]
+    ratio, CL_LIMIT_INSTANT, CL_LIMIT_2S, med4a = scaled_cl_limits()     # D16
     files = {k: MODELS_DIR / v for k, v in {
         "pt": f"slip_mlp_{version}.pt", "json": f"slip_mlp_{version}.json",
         "aux": f"slip_{version}_aux.pt", "split": f"split_{version}.json"}.items()}
@@ -425,17 +453,31 @@ def main():
     checks.append(("(g) frozen files exist with all fields; reloading gives identical outputs",
                    not missing and sha_ok and same and ref_diff < 1e-5))
 
-    # ---- (i), (j): closed-loop-style held-out test set
+    # ---- (i), (j): closed-loop-style held-out test set (limits scaled, D16)
+    print("(i)/(j) limits (D16): old limit * median true slip patched / unpatched, per soil, from "
+          f"{STEP4A_OUT['patched'].relative_to(ROOT)} and {STEP4A_OUT['unpatched'].relative_to(ROOT)}")
+    for s_ in ratio:
+        print(f"    {s_:<5} median slip {med4a['patched'][s_]:.4f} / {med4a['unpatched'][s_]:.4f} = "
+              f"ratio {ratio[s_]:.4f} | (i) {CL_LIMIT_INSTANT_OLD[s_]} -> {CL_LIMIT_INSTANT[s_]:.3f} | "
+              f"(j) {CL_LIMIT_2S_OLD[s_]} -> {CL_LIMIT_2S[s_]:.3f}")
     ci = {s_: cl[version][s_]["inst"] for s_ in CL_LIMIT_INSTANT}
     cj = {s_: cl[version][s_]["avg"] for s_ in CL_LIMIT_2S}
     print("(i) mlp_test_cl runs, instantaneous MAE: " + ", ".join(
-        f"{s_} {v:.4f} (limit {CL_LIMIT_INSTANT[s_]})" for s_, v in ci.items()))
-    checks.append(("(i) closed-loop-style test: instantaneous MAE <= 0.025 firm / sand, <= 0.035 wet",
+        f"{s_} {v:.4f} (limit {CL_LIMIT_INSTANT[s_]:.3f})" for s_, v in ci.items()))
+    checks.append(("(i) closed-loop-style test: instantaneous MAE <= scaled limit per soil (D16): "
+                   + ", ".join(f"{s_} {v:.3f}" for s_, v in CL_LIMIT_INSTANT.items()),
                    len(cl_ids) == 24 and all(v <= CL_LIMIT_INSTANT[s_] for s_, v in ci.items())))
     print(f"(j) mlp_test_cl runs, MAE of {CL_AVG_S:g} s averages: " + ", ".join(
-        f"{s_} {v:.4f} (limit {CL_LIMIT_2S[s_]})" for s_, v in cj.items()))
-    checks.append(("(j) closed-loop-style test: MAE of 2 s averages <= 0.015 firm / sand, <= 0.025 wet",
+        f"{s_} {v:.4f} (limit {CL_LIMIT_2S[s_]:.3f})" for s_, v in cj.items()))
+    checks.append((f"(j) closed-loop-style test: MAE of 2 s averages <= scaled limit per soil (D16): "
+                   + ", ".join(f"{s_} {v:.3f}" for s_, v in CL_LIMIT_2S.items()),
                    len(cl_ids) == 24 and all(v <= CL_LIMIT_2S[s_] for s_, v in cj.items())))
+    # old absolute limits: REPORT ONLY (D16)
+    report_only_d16 = [
+        ("(i-old) closed-loop-style test: instantaneous MAE <= 0.025 firm / sand, <= 0.035 wet",
+         len(cl_ids) == 24 and all(v <= CL_LIMIT_INSTANT_OLD[s_] for s_, v in ci.items())),
+        ("(j-old) closed-loop-style test: MAE of 2 s averages <= 0.015 firm / sand, <= 0.025 wet",
+         len(cl_ids) == 24 and all(v <= CL_LIMIT_2S_OLD[s_] for s_, v in cj.items()))]
 
     # ---- report only: MLP vs linear
     print("\nREPORT ONLY - MLP vs linear (ridge) MAE, both sides pooled:")
@@ -496,9 +538,12 @@ def main():
     print("\nfigures: results/figures/step4b_pred_vs_true.png, results/figures/step4b_timeseries.png")
 
     print()
-    for name, ok in sorted(checks + report_only):
+    for name, ok in sorted(checks + report_only + report_only_d16):
         if (name, ok) in report_only:
             print(f"REPORT ONLY (D14, not blocking): {'would pass' if ok else 'would FAIL'}  {name}")
+        elif (name, ok) in report_only_d16:
+            print(f"REPORT ONLY (D16, old absolute limit, not blocking): "
+                  f"{'would pass' if ok else 'would FAIL'}  {name}")
         else:
             print(f"{'PASS' if ok else 'FAIL'}  {name}")
     all_ok = all(ok for _, ok in checks)

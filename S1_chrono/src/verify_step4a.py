@@ -6,10 +6,16 @@ checks (a)-(h) and saves results/figures/step4a_coverage.png.
 Every number is computed from the logged parquet / json files.
 
 Usage:  python src/verify_step4a.py
+        python src/verify_step4a.py --train-dir data/archive_unpatched/training_runs \
+                                    --figure results/figures/step4a_coverage_unpatched.png
+            (same script and checks on an archived dataset; the experiment folder
+            of check (h) is then the "experiment_runs" folder next to it)
 """
 
+import argparse
 import json
 import sys
+from pathlib import Path
 from datetime import datetime
 
 import numpy as np
@@ -28,6 +34,15 @@ PCT = [5, 50, 95]
 
 
 def main():
+    global TRAIN_DIR, EXP_DIR
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--train-dir", default=None)
+    ap.add_argument("--figure", default=None)
+    args = ap.parse_args()
+    if args.train_dir:
+        TRAIN_DIR = Path(args.train_dir).resolve()
+        EXP_DIR = TRAIN_DIR.parent / "experiment_runs"
+        print(f"dataset folder: {TRAIN_DIR}")
     cfg = load_training_config()
     runs = build_run_list(cfg)
     groups = [g["name"] for g in cfg["groups"]]
@@ -185,7 +200,7 @@ def main():
     for h in leg.legend_handles:
         h.set_alpha(1.0)
     axes[1].grid(alpha=0.3)
-    out = ROOT / "results" / "figures" / "step4a_coverage.png"
+    out = Path(args.figure).resolve() if args.figure else ROOT / "results" / "figures" / "step4a_coverage.png"
     fig.tight_layout()
     fig.savefig(out, dpi=150)
     print(f"\nfigure: {out.relative_to(ROOT)}")

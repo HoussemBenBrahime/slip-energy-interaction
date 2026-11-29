@@ -138,6 +138,11 @@ def run_windows(run_id, ecfg, est=None, folder=TRAIN_DIR):
     # this is an OFFLINE calibration of the energy model (the planner later
     # uses the soil map at the ESTIMATED position).
     soil = df.true_soil.to_numpy()
+    # distance of the chassis to the terrain edge (true position): used only to
+    # drop fit windows near the edge (D15)
+    size = json.load(open(folder / f"{run_id}.json"))["terrain_size"]
+    near = np.minimum(size[0] / 2 - df.true_x.abs().to_numpy(),
+                      size[1] / 2 - df.true_y.abs().to_numpy()) < float(ecfg["edge_min_m"])
     start = int(np.searchsorted(t, standstill + 1e-9))  # first row after the standstill
     rows = []
     for i in range(start, len(df) - n + 1, n):
@@ -152,6 +157,7 @@ def run_windows(run_id, ecfg, est=None, folder=TRAIN_DIR):
             "F": float(df.drawbar_N.to_numpy()[sl].mean()),
             "P_meas": float(np.mean(p_sens[sl])) + p_static,
             "E_true_window": float(e_true[i + n - 1] - e_true[i - 1]),
+            "n_rows_near_edge": int(near[sl].sum()),
         })
     return pd.DataFrame(rows)
 
@@ -229,6 +235,14 @@ def main():
         assert meta["purpose"] == ecfg["runs"]["purpose"] and meta["split"] == "training" \
             and meta["finished_normally"], f"{rid} is not a valid energy-fit run"
     win = all_windows(fit_ids, ecfg)                    # FIT runs only
+    # D15: windows with any row closer than edge_min_m to the terrain edge are not fitted
+    bad = win[win.n_rows_near_edge > 0]
+    print(f"rows excluded from the fit (chassis closer than {float(ecfg['edge_min_m']):g} m to the "
+          f"terrain edge, D15): fit runs: {int(bad.n_rows_near_edge.sum())} rows near the edge in "
+          f"{len(bad)} of {len(win)} windows; these windows ({len(bad) * int(round(float(ecfg['window_s']) * RATE_HZ))} "
+          f"rows) are dropped  {bad.groupby('run_id').size().to_dict() if len(bad) else ''}")
+    print("  (held-out and high-load runs are evaluation only: nothing is excluded there)")
+    win = win[win.n_rows_near_edge == 0].reset_index(drop=True)
     print(f"energy-fit runs: {len(fit_ids)} fit / {len(held_ids)} held-out; "
           f"{len(win)} fit windows of {ecfg['window_s']} s; held-out: {held_ids}")
     out = {
