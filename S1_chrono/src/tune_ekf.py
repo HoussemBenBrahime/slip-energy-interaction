@@ -3,13 +3,15 @@
 Settings: configs/ekf_tuning.yaml. Result: configs/ekf.yaml.
 
     python src/tune_ekf.py --generate    create the 12 tuning runs (needs a clean
-                                         git tree; split "training", purpose
-                                         "ekf_tuning", seeds 300000-300011)
+                                         git tree; split "training", purpose and
+                                         seeds from configs/ekf_tuning.yaml)
     python src/tune_ekf.py               calibrate chi_cal and tune L0 and L1
 
-Only runs whose json says purpose == "ekf_tuning" are used (asserted). They
-are generated with the excitation policy of gen_training.py and are never
-used by the slip MLP; MLP test runs and diag runs are never read here.
+Only runs whose json carries the purpose given in configs/ekf_tuning.yaml
+("ekf_tuning_v2") are used (asserted). They are generated with the excitation
+policy of gen_training.py, start with the standstill of configs/run.yaml, and
+are never used by the slip MLP; MLP test runs and diag runs are never read
+here. sigma_gyro is not tuned: it is fixed to the sensor value.
 
 Method (identical for L0 and L1)
 --------------------------------
@@ -34,12 +36,11 @@ import numpy as np
 import pandas as pd
 import yaml
 
-from sim_core import CONFIG_DIR, load_robot_config
+from sim_core import CONFIG_DIR, load_robot_config, load_run_config
 from logger import SPLIT_DIRS, _git
 from ekf import EKF, MODES, containment_95
 
 TRAIN_DIR = SPLIT_DIRS["training"]
-PURPOSE = "ekf_tuning"
 
 
 def load_tuning_config():
@@ -51,10 +52,11 @@ def tuning_run_list(tcfg):
     runs, idx = [], 0
     for g in tcfg["runs"]["groups"]:
         for j in range(int(tcfg["runs"]["per_group"])):
-            runs.append({"index": idx, "run_id": f"ekftune_{g['name']}_{idx:02d}",
+            runs.append({"index": idx,
+                         "run_id": f"{tcfg['runs']['id_prefix']}_{g['name']}_{idx:02d}",
                          "group": g["name"], "soil": g.get("soil"), "field": g.get("field"),
                          "group_index": j, "seed": int(tcfg["runs"]["seed_base"]) + idx,
-                         "purpose": PURPOSE})
+                         "purpose": tcfg["runs"]["purpose"]})
             idx += 1
     return runs
 
@@ -63,6 +65,8 @@ def generate(tcfg):
     """Create the tuning runs with the excitation policy of gen_training.py."""
     from gen_training import load_training_config, run_one
     cfg = load_training_config()
+    # every run starts with the common standstill (configs/run.yaml)
+    cfg["policy"]["settle_s"] = float(load_run_config()["standstill_s"])
     todo = []
     for run in tuning_run_list(tcfg):
         js = TRAIN_DIR / f"{run['run_id']}.json"
@@ -95,8 +99,8 @@ def load_tuning_runs(tcfg):
     runs = []
     for run in tuning_run_list(tcfg):
         meta = json.load(open(TRAIN_DIR / f"{run['run_id']}.json"))
-        assert meta["purpose"] == PURPOSE and meta["split"] == "training" \
-            and meta["finished_normally"], f"{run['run_id']} is not a valid ekf_tuning run"
+        assert meta["purpose"] == tcfg["runs"]["purpose"] and meta["split"] == "training" \
+            and meta["finished_normally"], f"{run['run_id']} is not a valid tuning run"
         df = pd.read_parquet(TRAIN_DIR / f"{run['run_id']}.parquet")
         lam, var = slip_series(df, est)
         xt, yt = df.true_x.to_numpy(), df.true_y.to_numpy()
@@ -167,6 +171,12 @@ def main():
     print(f"chi_cal (pooled soils) = {chi_cal:.4f}", flush=True)
 
     fixed = {k: float(v) for k, v in tcfg["fixed"].items()}
+    # sigma_gyro: fixed to the sensor value, density * sqrt(rate) (not tuned)
+    from sensors import load_sensor_config
+    scfg = load_sensor_config()
+    fixed["sigma_gyro"] = float(np.radians(float(scfg["gyro_z"]["noise_density_dps_sqrtHz"]))
+                                * np.sqrt(float(scfg["rate_hz"])))
+    print(f"sigma_gyro fixed to the sensor value: {fixed['sigma_gyro']:.6f} rad/s", flush=True)
     rng = np.random.default_rng(int(tcfg["search"]["seed"]))
     names = list(tcfg["search"]["ranges"])
     cands = []
@@ -205,14 +215,15 @@ def main():
                 "containment_by_q_pos": {str(q): float(c) for q, c in zip(grid, conts)},
             }
             print(f"{mode}: best candidate #{best}: objective (mean RMSE / path) = "
-                  f"{objs[best]:.5f} (median of 60: {np.median(objs):.5f}); q_pos = {grid[iq]} "
+                  f"{objs[best]:.5f} (median of {len(cands)}: {np.median(objs):.5f}); q_pos = {grid[iq]} "
                   f"-> containment on tuning runs {conts[iq]:.3f}", flush=True)
             print("    " + ", ".join(f"{k} = {v:.5g}" for k, v in result[mode]["params"].items()))
 
     out = {
         "_comment": "Written by src/tune_ekf.py - do not edit by hand. "
                     "Units: sigma_odo m/s, sigma_gyro rad/s, q_v m/s/sqrt(s), "
-                    "q_w and q_bg rad/s/sqrt(s), q_pos m/sqrt(s).",
+                    "q_w and q_bg rad/s/sqrt(s), q_pos m/sqrt(s). "
+                    "sigma_gyro is fixed to the sensor value (not tuned).",
         "chi_cal": float(chi_cal),
         "fixed": fixed,
         "L0": result["L0"]["params"],
@@ -227,7 +238,9 @@ def main():
             "ranges": {k: [float(v) for v in tcfg["search"]["ranges"][k]] for k in names},
             "q_pos_grid": grid, "q_pos_target": target,
             "tuning_run_ids": [x["run_id"] for x in runs],
-            "tuning_purpose": PURPOSE,
+            "tuning_purpose": tcfg["runs"]["purpose"],
+            "tuning_standstill_s": float(load_run_config()["standstill_s"]),
+            "superseded_tuning_runs": tcfg["runs"]["superseded"],
             "slip_estimator_version": load_estimator_version(),
             "git_commit": _git("rev-parse", "HEAD"),
         },

@@ -1,11 +1,18 @@
 # EKF tuning (step 5): INPUT settings of src/tune_ekf.py.
 # The tuned result is written to configs/ekf.yaml (do not edit that file by hand).
 
-# Tuning runs: NEW runs, split "training", purpose "ekf_tuning", excitation
-# policy of gen_training.py (settings from configs/training.yaml), never used
-# by the slip MLP. Seeds seed_base + index, in the order of the groups.
+# Tuning runs (version 2, after the step 5 diagnosis): split "training",
+# purpose "ekf_tuning_v2", excitation policy of gen_training.py (settings from
+# configs/training.yaml) but starting with the standstill of configs/run.yaml
+# (5 s), never used by the slip MLP. Seeds seed_base + index (300012-300023),
+# in the order of the groups.
+# The first tuning runs (ekftune_*, seeds 300000-300011, purpose "ekf_tuning",
+# 0.5 s standstill) are kept on disk but are NOT used any more.
 runs:
-  seed_base: 300000
+  seed_base: 300012
+  id_prefix: ekftune2
+  purpose: ekf_tuning_v2
+  superseded: "ekftune_* (seeds 300000-300011, purpose ekf_tuning, 0.5 s standstill): kept on disk, not used"
   per_group: 3
   groups:
     - {name: firm,  soil: firm}
@@ -14,6 +21,8 @@ runs:
     - {name: field, field: train_patches}
 
 # Fixed parameters, identical for L0 and L1 (not tuned).
+# sigma_gyro is also fixed: tune_ekf.py sets it to the sensor value
+# (gyro noise density * sqrt(rate) from configs/sensors.yaml).
 fixed:
   dt: 0.01                      # s, sensor period
   p0_bg: 3.5e-3                 # rad/s, prior std of the gyro bias (0.2 deg/s)
@@ -27,7 +36,6 @@ search:
   seed: 5
   ranges:                       # log-uniform [low, high]
     sigma_odo:  [0.005, 0.2]    # m/s, side-speed noise (L0: total, L1: base encoder part)
-    sigma_gyro: [0.001, 0.02]   # rad/s
     q_v:        [0.01, 2.0]     # m/s / sqrt(s), random walk of v
     q_w:        [0.01, 5.0]     # rad/s / sqrt(s), random walk of omega
     q_bg:       [1.0e-6, 1.0e-3]   # rad/s / sqrt(s), random walk of the gyro bias

@@ -42,8 +42,10 @@ SENSOR_KEYS = ("meas_w_FL", "meas_w_RL", "meas_w_FR", "meas_w_RR", "meas_gyro_z"
 assert all(k.startswith(("meas_", "cmd_")) and not k.startswith("true_") for k in SENSOR_KEYS)
 
 MODES = ("L0", "L1")
-TUNED_KEYS = ("sigma_odo", "sigma_gyro", "q_v", "q_w", "q_bg", "q_pos")
-FIXED_KEYS = ("p0_bg", "sigma_zupt", "sigma_lambda_default", "dt")
+TUNED_KEYS = ("sigma_odo", "q_v", "q_w", "q_bg", "q_pos")
+# sigma_gyro is FIXED to the sensor value (noise density * sqrt(rate)) in both
+# modes - design decision after the step 5 diagnosis; it is not tuned.
+FIXED_KEYS = ("sigma_gyro", "p0_bg", "sigma_zupt", "sigma_lambda_default", "dt")
 CHI2_95_2DOF = 5.991464547107979      # 95 % quantile of chi-square, 2 degrees of freedom
 
 
