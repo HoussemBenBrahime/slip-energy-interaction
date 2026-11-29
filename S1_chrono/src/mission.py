@@ -172,7 +172,7 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
                     guard("planner", {"est_pose": (ex, ey, eth), "plan_goal": goal}, seen)
                     path = planner.plan((ex, ey, eth), goal, cost_map=None)
                 else:
-                    cost = cmap.cost()
+                    cost = cmap.planning_cost()          # learned map + footprint (D20)
                     guard("planner", {"est_pose": (ex, ey, eth), "plan_goal": goal,
                                       "est_cost_map": cost}, seen)
                     path = planner.plan((ex, ey, eth), goal, cost_map=cost)
@@ -254,7 +254,8 @@ def run_mission(field: str, mission: str, L: str, P: str, seed: int, drawbar: fl
     if cmap is not None:                     # P1's map at the end of the run (figure, checks)
         obs = np.array(cmap.observations).reshape(-1, 3)
         np.savez(log.dir / f"{run_id}_costmap.npz", X=cmap.X, Y=cmap.Y, prior=cmap.prior,
-                 cost=cmap.cost(), sum_w=cmap.sum_w, observations=obs)
+                 cost=cmap.cost(), planning_cost=cmap.planning_cost(), sum_w=cmap.sum_w,
+                 observations=obs)
         log.meta["cost_map"] = {"prior_cost_by_soil": cmap.prior_cost_by_soil,
                                 "lambda_prior": cmap.lambda_prior,
                                 "n_observations": len(cmap.observations),

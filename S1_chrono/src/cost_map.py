@@ -2,7 +2,9 @@
 
     cm = CostMap(prior_map, energy_model, drawbar_F, v_cruise, cells, wheel_radius)
     cm.add_sample(inputs)        every 100 Hz tick while driving
-    cost = cm.cost()             (nx, ny) cost per metre [J/m] for the planner
+    cost = cm.cost()             (nx, ny) learned cost per metre [J/m]
+    cost = cm.planning_cost()    the same after the footprint dilation (D20):
+                                 this is what the planner gets
 
 Grid: the planner grid (0.25 m, configs/cost_map.yaml; cells = arrays of the
 cell-centre coordinates from GridPlanner.cell_centres()).
@@ -24,6 +26,11 @@ Online update, every `window_s` (1 s) of driving, never during the standstill:
     `radius` (1.0 m) gets the weight w = exp(-d^2 / (2 * sigma^2)), sigma = 0.5 m;
     cell cost = (n0 * prior + sum(w * o)) / (n0 + sum(w)),  n0 = 3.
 These parameters are FIXED (decided in step 7b) and must not be tuned later.
+
+Robot footprint (D20): the planner plans the robot CENTRE, but the wheels are
+up to half a robot width away. planning_cost() therefore gives every cell the
+MAXIMUM cost of the cells whose centres lie within `footprint_half_width`
+(0.30 m) of it. The learned map itself is not changed by this.
 
 Inputs: only measured values (meas_*), commands (cmd_*) and estimates (est_*:
 estimated pose, lambda_hat) - asserted on every sample. The cost map never
@@ -96,12 +103,30 @@ class CostMap:
         self.sum_w = np.zeros(self.X.shape)
         self.sum_wo = np.zeros(self.X.shape)
         self.observations = []            # (est_x, est_y, o) of every update
+        # D20: cell offsets inside the footprint disc
+        hw = float(cfg["footprint_half_width"])
+        k = int(math.floor(hw / self.res + 1e-9))
+        self._offsets = [(di, dj) for di in range(-k, k + 1) for dj in range(-k, k + 1)
+                         if math.hypot(di, dj) * self.res <= hw + 1e-9]
         self.n_skipped = 0
         self._buf = []
 
     def cost(self):
         """Current cost per metre of every cell [J/m]."""
         return (self.n0 * self.prior + self.sum_wo) / (self.n0 + self.sum_w)
+
+    def planning_cost(self):
+        """cost() with the footprint dilation (D20): maximum over the cells
+        within footprint_half_width. This is the planner's cost map."""
+        c = self.cost()
+        nx, ny = c.shape
+        out = c.copy()
+        for di, dj in self._offsets:
+            i0, i1 = max(0, di), min(nx, nx + di)
+            j0, j1 = max(0, dj), min(ny, ny + dj)
+            np.maximum(out[i0 - di:i1 - di, j0 - dj:j1 - dj], c[i0:i1, j0:j1],
+                       out=out[i0 - di:i1 - di, j0 - dj:j1 - dj])
+        return out
 
     def add_sample(self, inputs: dict):
         """One 100 Hz tick of driving. inputs: the sensor dict (meas_*, cmd_*)

@@ -8,6 +8,10 @@ radius: 1.0              # m, cells within this distance of the observation are 
 sigma: 0.5               # m, weight w = exp(-d^2 / (2 sigma^2))
 n0: 3.0                  # weight of the prior: cost = (n0*prior + sum(w*o)) / (n0 + sum(w))
 
+# D20: robot footprint. Before planning, each cell's cost becomes the maximum
+# cost of the cells within this distance (dilation on the grid). P1 and P1static.
+footprint_half_width: 0.30   # m
+
 # Guards of the observation o = mean(P_meas) / (mean(v_wheel) * (1 - mean(lambda_hat))):
 # a window is skipped (counted, no update) if the denominator is not usable.
 v_min: 0.05              # m/s, minimum mean wheel speed r * mean(meas_w)
