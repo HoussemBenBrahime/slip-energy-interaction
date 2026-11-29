@@ -6,6 +6,10 @@ them on the TEST runs only, generates 6 new diag runs for a dead-reckoning
 test, prints the tables and automatic checks (a)-(g) and saves the figures.
 Nothing is trained or tuned here.
 
+From v2 on (step 4c) it also evaluates the closed-loop-style held-out test set
+(24 runs, purpose "mlp_test_cl", never used for training, validation or any
+choice): checks (i) and (j), with the archived v1 printed side by side.
+
 Usage:  python src/verify_step4b.py
 """
 
@@ -20,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from sim_core import ROOT, SkidSteerSim, load_robot_config
+from sim_core import ROOT, SkidSteerSim, load_robot_config, load_run_config
 from logger import SPLIT_DIRS
 from slip_estimator import (MODELS_DIR, N_BASE, SlipEstimator, SlipMLP, base_features,
                             load_estimator_config, make_windows, sha256_of_list)
@@ -35,6 +39,10 @@ DR_RUNS = {f"{soil}_R{rad:g}": dict(soil=soil, radius=rad, seed=200000 + i, dura
            for i, (soil, rad) in enumerate((s, r) for s in ("firm", "sand", "wet")
                                            for r in (1.0, 1.5))}
 DRAWBAR_BINS = [(0, 25), (25, 50), (50, 80)]
+# closed-loop-style test set: limits of checks (i) and (j), per soil under the robot
+CL_LIMIT_INSTANT = {"firm": 0.025, "sand": 0.025, "wet": 0.035}
+CL_LIMIT_2S = {"firm": 0.015, "sand": 0.015, "wet": 0.025}
+CL_AVG_S = 2.0
 GROUPS = ["firm", "sand", "wet", "field"]
 
 
@@ -267,6 +275,60 @@ def main():
     print(f"mean error: uncorrected {mean_unc:.3f} m, corrected {mean_cor:.3f} m "
           f"({100 * (mean_cor / mean_unc - 1):+.1f} %); corrected is better in {n_better} of 6 runs")
 
+    # ---- closed-loop-style held-out test set (purpose mlp_test_cl)
+    import pandas as pd
+    import gen_training_cl
+    from logger import SPLIT_DIRS as _SD
+    cl_ids = [x["run_id"] for x in gen_training_cl.build_run_list(
+        gen_training_cl.load_cl_config(), ("test",))]
+    cl_purposes = sorted({json.load(open(_SD["training"] / f"{i}.json"))["purpose"] for i in cl_ids})
+    standstill = float(load_run_config()["standstill_s"])
+    archive = MODELS_DIR / "archive"
+    estimators = {version: est}
+    if version != "v1" and (archive / "slip_mlp_v1.json").exists():
+        estimators = {"v1": SlipEstimator("v1", models_dir=archive), version: est}
+
+    def cl_eval(e):
+        """Per-soil instantaneous MAE and MAE of 2 s averages on the mlp_test_cl runs."""
+        inst, avg = [], []
+        for rid in cl_ids:
+            Xc, Yc, mc = cache.dataset([rid], e.n, with_meta=True)
+            pc = e.predict(Xc)[0]
+            for s_ in (0, 1):
+                inst.append(pd.DataFrame({"soil": mc.true_soil.to_numpy(),
+                                          "err": np.abs(pc[:, s_] - Yc[:, s_])}))
+            d = pd.DataFrame({"bin": np.floor((mc.t.to_numpy() - standstill) / CL_AVG_S),
+                              "soil": mc.true_soil.to_numpy(), "hL": pc[:, 0], "hR": pc[:, 1],
+                              "yL": Yc[:, 0], "yR": Yc[:, 1]})
+            d = d[d.bin >= 0]
+            for _, b in d.groupby("bin"):
+                if len(b) < 0.5 * CL_AVG_S * 100:          # at least half of the 2 s window valid
+                    continue
+                soil_ = b.soil.mode().iloc[0]
+                avg.append({"soil": soil_, "err": abs(b.hL.mean() - b.yL.mean())})
+                avg.append({"soil": soil_, "err": abs(b.hR.mean() - b.yR.mean())})
+        inst, avg = pd.concat(inst, ignore_index=True), pd.DataFrame(avg)
+        out = {}
+        for soil_ in list(CL_LIMIT_INSTANT) + ["all"]:
+            i_ = inst if soil_ == "all" else inst[inst.soil == soil_]
+            a_ = avg if soil_ == "all" else avg[avg.soil == soil_]
+            out[soil_] = {"inst": float(i_.err.mean()), "n_inst": len(i_),
+                          "avg": float(a_.err.mean()), "n_avg": len(a_)}
+        return out
+
+    cl = {v: cl_eval(e) for v, e in estimators.items()}
+    print(f"\nCLOSED-LOOP-STYLE HELD-OUT TEST SET: {len(cl_ids)} runs, purpose {cl_purposes}, "
+          f"per soil under the robot, both sides. MAE of lambda_hat vs TRUE smoothed slip.")
+    vs = list(cl)
+    print(f"{'soil':<6}{'n_inst':>8}" + "".join(f"{v + '_instant':>12}" for v in vs)
+          + f"{'limit':>8}{'n_2s':>7}" + "".join(f"{v + '_2s_avg':>12}" for v in vs) + f"{'limit':>8}")
+    for soil_ in list(CL_LIMIT_INSTANT) + ["all"]:
+        ref_ = cl[version][soil_]
+        print(f"{soil_:<6}{ref_['n_inst']:>8}" + "".join(f"{cl[v][soil_]['inst']:>12.4f}" for v in vs)
+              + f"{CL_LIMIT_INSTANT.get(soil_, float('nan')):>8.3f}{ref_['n_avg']:>7}"
+              + "".join(f"{cl[v][soil_]['avg']:>12.4f}" for v in vs)
+              + f"{CL_LIMIT_2S.get(soil_, float('nan')):>8.3f}")
+
     # ---- checks
     checks = []
     ind = split["indist"]
@@ -283,9 +345,14 @@ def main():
           f"LOSO overlaps: {loso_overlap}; held-out soil found in its train/val: {loso_leak}; "
           f"field runs in LOSO: {loso_field}")
     print(f"    model raw input columns: {info['raw_columns']}; containing 'true_': {true_cols}")
+    used = set(ind["train"] + ind["val"] + ind["test"]) | {
+        i for f in split["loso"].values() for i in f["train"] + f["val"] + f["test"]}
+    cl_leak = sorted(set(cl_ids) & used)
+    print(f"    closed-loop-style test runs (mlp_test_cl) found in any split list: {cl_leak}")
     checks.append(("(a) splits disjoint by run, LOSO soil absent from its train/val, no true_ input",
                    not overlap and not any(loso_leak.values()) and not any(loso_overlap.values())
-                   and not loso_field and not true_cols))
+                   and not loso_field and not true_cols and not cl_leak
+                   and cl_purposes == ["mlp_test_cl"]))
 
     ratios_b = {(g, s): M[("mlp", "indist", g, s)]["mae"] / M[("zero", "indist", g, s)]["mae"]
                 for g in GROUPS for s in "LR"}
@@ -355,6 +422,18 @@ def main():
           f"reference outputs stored at training time: {ref_diff:.2e}")
     checks.append(("(g) frozen files exist with all fields; reloading gives identical outputs",
                    not missing and sha_ok and same and ref_diff < 1e-5))
+
+    # ---- (i), (j): closed-loop-style held-out test set
+    ci = {s_: cl[version][s_]["inst"] for s_ in CL_LIMIT_INSTANT}
+    cj = {s_: cl[version][s_]["avg"] for s_ in CL_LIMIT_2S}
+    print("(i) mlp_test_cl runs, instantaneous MAE: " + ", ".join(
+        f"{s_} {v:.4f} (limit {CL_LIMIT_INSTANT[s_]})" for s_, v in ci.items()))
+    checks.append(("(i) closed-loop-style test: instantaneous MAE <= 0.025 firm / sand, <= 0.035 wet",
+                   len(cl_ids) == 24 and all(v <= CL_LIMIT_INSTANT[s_] for s_, v in ci.items())))
+    print(f"(j) mlp_test_cl runs, MAE of {CL_AVG_S:g} s averages: " + ", ".join(
+        f"{s_} {v:.4f} (limit {CL_LIMIT_2S[s_]})" for s_, v in cj.items()))
+    checks.append(("(j) closed-loop-style test: MAE of 2 s averages <= 0.015 firm / sand, <= 0.025 wet",
+                   len(cl_ids) == 24 and all(v <= CL_LIMIT_2S[s_] for s_, v in cj.items())))
 
     # ---- report only: MLP vs linear
     print("\nREPORT ONLY - MLP vs linear (ridge) MAE, both sides pooled:")

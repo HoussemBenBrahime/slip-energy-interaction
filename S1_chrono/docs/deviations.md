@@ -199,6 +199,34 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   "ALL CHECKS: FAIL" because of this one check). Mean final errors: 0.163 m
   (oracle) vs 0.154 m (L1) on ~20 m paths.
 
+### D10 (F2). Step 4c check (j) failed on firm — accepted — 2026-11-29
+
+- **What:** v2 check (j) failed on firm by 0.0005 (0.0155 vs 0.015); sand and
+  wet pass; v2 firm improved from v1 0.0261.
+- **Why accepted:** a lambda_hat error of ~0.015 changes P1's per-metre cost
+  by ~1.5 %, far below the 25–30 % cost differences between soils.
+- **Who decided:** Houssem. Check not changed.
+- **Evidence:** `logs/verify_step4b_v2.txt`: MAE of 2 s averages on the 24
+  `mlp_test_cl` runs: firm 0.0155 (limit 0.015), sand 0.0113 (limit 0.015),
+  wet 0.0148 (limit 0.025); v1 on the same runs: 0.0261 / 0.0129 / 0.0169.
+
+### D11 (F3). Step 4c check (c) LOSO failed on firm — accepted — 2026-11-29
+
+- **What:** v2 check (c) LOSO failed on firm (ratio 1.057; v1 was 0.49).
+- **Why accepted:** part of the trained-soils-only scope (D3); the experiment
+  uses only trained soils; the full LOSO table is reported as a limitation in
+  the paper.
+- **Who decided:** Houssem. Check not changed.
+- **Evidence:** `logs/verify_step4b_v2.txt`: LOSO MLP MAE / zero-slip MAE on
+  the held-out soil: firm 1.057, sand 0.422, wet 0.702 (v1: 0.490 / 0.592 /
+  0.622). Held-out R² (L / R): firm −0.888 / −0.831, sand 0.489 / 0.443,
+  wet −0.521 / −0.339.
+
+### Note on accepted failures — 2026-11-29
+
+From pre-registration (step 7b) on, pass criteria are fixed before running
+and are not accepted after failure.
+
 ---
 
 ## Part D — Choices made by the assistant where the specification was open
