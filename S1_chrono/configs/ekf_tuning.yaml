@@ -21,8 +21,9 @@ runs:
     - {name: field, field: train_patches}
 
 # Fixed parameters, identical for L0 and L1 (not tuned).
-# sigma_gyro is also fixed: tune_ekf.py sets it to the sensor value
-# (gyro noise density * sqrt(rate) from configs/sensors.yaml).
+# sigma_gyro and q_bg are also fixed: tune_ekf.py sets them to the sensor
+# values of configs/sensors.yaml (gyro noise density * sqrt(rate), and
+# bias_walk_rads_sqrts).
 fixed:
   dt: 0.01                      # s, sensor period
   p0_bg: 3.5e-3                 # rad/s, prior std of the gyro bias (0.2 deg/s)
@@ -38,7 +39,6 @@ search:
     sigma_odo:  [0.005, 0.2]    # m/s, side-speed noise (L0: total, L1: base encoder part)
     q_v:        [0.01, 2.0]     # m/s / sqrt(s), random walk of v
     q_w:        [0.01, 5.0]     # rad/s / sqrt(s), random walk of omega
-    q_bg:       [1.0e-6, 1.0e-3]   # rad/s / sqrt(s), random walk of the gyro bias
 
 # Stage 2: position process noise q_pos (un-modelled lateral sliding). It does
 # not change the position estimate, only its covariance. Same rule for L0 and

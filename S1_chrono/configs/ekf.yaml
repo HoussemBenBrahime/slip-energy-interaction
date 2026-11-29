@@ -1,60 +1,59 @@
 _comment: 'Written by src/tune_ekf.py - do not edit by hand. Units: sigma_odo m/s,
-  sigma_gyro rad/s, q_v m/s/sqrt(s), q_w and q_bg rad/s/sqrt(s), q_pos m/sqrt(s).'
-chi_cal: 1.6686502610557017
+  sigma_gyro rad/s, q_v m/s/sqrt(s), q_w and q_bg rad/s/sqrt(s), q_pos m/sqrt(s).
+  sigma_gyro and q_bg are fixed to the sensor values (not tuned).'
+chi_cal: 1.616130613453549
 fixed:
   dt: 0.01
   p0_bg: 0.0035
   sigma_zupt: 0.001
   sigma_lambda_default: 0.1
+  sigma_gyro: 0.002443460952792061
+  q_bg: 0.0001
 L0:
-  sigma_odo: 0.15819995870942632
-  sigma_gyro: 0.005291521320913498
-  q_v: 0.03569098990301249
-  q_w: 1.0024779940771877
-  q_bg: 0.00010547976284063877
-  q_pos: 0.12
+  sigma_odo: 0.10807020664423019
+  q_v: 0.011125069875101489
+  q_w: 0.3184290645186466
+  q_pos: 0.08
 L1:
-  sigma_odo: 0.0769853618047038
-  sigma_gyro: 0.008473464571211587
-  q_v: 0.02733818337773104
-  q_w: 0.07885101241434958
-  q_bg: 1.8871328494626604e-05
-  q_pos: 0.02
+  sigma_odo: 0.10420033740074919
+  q_v: 0.023006936662162306
+  q_w: 0.1239792808500399
+  q_pos: 0.015
 tuning:
   objective: mean over tuning runs of position RMSE / path length
-  objective_L0: 0.05655557058778852
-  objective_L1: 0.00855276310060171
+  objective_L0: 0.027644109255315474
+  objective_L1: 0.006417178224626039
   details:
     L0:
-      objective: 0.05655557058778852
-      objective_median_of_candidates: 0.06959666014488439
-      objective_worst_of_candidates: 0.08566016992170898
-      best_candidate_index: 11
-      containment_95_tuning: 0.773361111111111
+      objective: 0.027644109255315474
+      objective_median_of_candidates: 0.0364133045607061
+      objective_worst_of_candidates: 0.03872475737252732
+      best_candidate_index: 53
+      containment_95_tuning: 0.9539166666666666
       containment_by_q_pos:
-        '0.0': 0.20941666666666667
-        '0.002': 0.21620833333333334
-        '0.005': 0.23833333333333329
-        '0.01': 0.31320833333333337
-        '0.015': 0.3865138888888889
-        '0.02': 0.4170416666666667
-        '0.03': 0.4565694444444444
-        '0.05': 0.5298333333333334
-        '0.08': 0.642125
-        '0.12': 0.773361111111111
+        '0.0': 0.11998611111111113
+        '0.002': 0.1289583333333333
+        '0.005': 0.16904166666666665
+        '0.01': 0.2529166666666667
+        '0.015': 0.3480833333333333
+        '0.02': 0.4788333333333333
+        '0.03': 0.6535138888888888
+        '0.05': 0.8539444444444445
+        '0.08': 0.9539166666666666
+        '0.12': 0.9801805555555555
     L1:
-      objective: 0.00855276310060171
-      objective_median_of_candidates: 0.011023190211106738
-      objective_worst_of_candidates: 0.02611760903779534
-      best_candidate_index: 52
-      containment_95_tuning: 0.9895416666666667
+      objective: 0.006417178224626039
+      objective_median_of_candidates: 0.007679305005569066
+      objective_worst_of_candidates: 0.01382470088457381
+      best_candidate_index: 32
+      containment_95_tuning: 0.9890555555555555
       containment_by_q_pos:
-        '0.0': 0.2989027777777778
-        '0.002': 0.32898611111111115
-        '0.005': 0.46086111111111117
-        '0.01': 0.7580833333333334
-        '0.015': 0.9411249999999999
-        '0.02': 0.9895416666666667
+        '0.0': 0.3835555555555555
+        '0.002': 0.39963888888888893
+        '0.005': 0.5196666666666666
+        '0.01': 0.8236249999999999
+        '0.015': 0.9890555555555555
+        '0.02': 1.0
         '0.03': 1.0
         '0.05': 1.0
         '0.08': 1.0
@@ -65,18 +64,12 @@ tuning:
     sigma_odo:
     - 0.005
     - 0.2
-    sigma_gyro:
-    - 0.001
-    - 0.02
     q_v:
     - 0.01
     - 2.0
     q_w:
     - 0.01
     - 5.0
-    q_bg:
-    - 1.0e-06
-    - 0.001
   q_pos_grid:
   - 0.0
   - 0.002
@@ -90,18 +83,21 @@ tuning:
   - 0.12
   q_pos_target: 0.95
   tuning_run_ids:
-  - ekftune_firm_00
-  - ekftune_firm_01
-  - ekftune_firm_02
-  - ekftune_sand_03
-  - ekftune_sand_04
-  - ekftune_sand_05
-  - ekftune_wet_06
-  - ekftune_wet_07
-  - ekftune_wet_08
-  - ekftune_field_09
-  - ekftune_field_10
-  - ekftune_field_11
-  tuning_purpose: ekf_tuning
+  - ekftune2_firm_00
+  - ekftune2_firm_01
+  - ekftune2_firm_02
+  - ekftune2_sand_03
+  - ekftune2_sand_04
+  - ekftune2_sand_05
+  - ekftune2_wet_06
+  - ekftune2_wet_07
+  - ekftune2_wet_08
+  - ekftune2_field_09
+  - ekftune2_field_10
+  - ekftune2_field_11
+  tuning_purpose: ekf_tuning_v2
+  tuning_standstill_s: 5.0
+  superseded_tuning_runs: 'ekftune_* (seeds 300000-300011, purpose ekf_tuning, 0.5
+    s standstill): kept on disk, not used'
   slip_estimator_version: v1
-  git_commit: 1d42ca448d44ab2e3a22b75904ea0c452de2024b
+  git_commit: 1017a36e8536bdedd378df5d6510e0aed3350fdc

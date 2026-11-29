@@ -11,7 +11,7 @@ Only runs whose json carries the purpose given in configs/ekf_tuning.yaml
 ("ekf_tuning_v2") are used (asserted). They are generated with the excitation
 policy of gen_training.py, start with the standstill of configs/run.yaml, and
 are never used by the slip MLP; MLP test runs and diag runs are never read
-here. sigma_gyro is not tuned: it is fixed to the sensor value.
+here. sigma_gyro and q_bg are not tuned: they are fixed to the sensor values.
 
 Method (identical for L0 and L1)
 --------------------------------
@@ -176,7 +176,10 @@ def main():
     scfg = load_sensor_config()
     fixed["sigma_gyro"] = float(np.radians(float(scfg["gyro_z"]["noise_density_dps_sqrtHz"]))
                                 * np.sqrt(float(scfg["rate_hz"])))
-    print(f"sigma_gyro fixed to the sensor value: {fixed['sigma_gyro']:.6f} rad/s", flush=True)
+    # q_bg: fixed to the sensor's bias random walk (not tuned)
+    fixed["q_bg"] = float(scfg["gyro_z"]["bias_walk_rads_sqrts"])
+    print(f"fixed to the sensor values: sigma_gyro = {fixed['sigma_gyro']:.6f} rad/s, "
+          f"q_bg = {fixed['q_bg']:g} rad/s/sqrt(s)", flush=True)
     rng = np.random.default_rng(int(tcfg["search"]["seed"]))
     names = list(tcfg["search"]["ranges"])
     cands = []
@@ -223,7 +226,7 @@ def main():
         "_comment": "Written by src/tune_ekf.py - do not edit by hand. "
                     "Units: sigma_odo m/s, sigma_gyro rad/s, q_v m/s/sqrt(s), "
                     "q_w and q_bg rad/s/sqrt(s), q_pos m/sqrt(s). "
-                    "sigma_gyro is fixed to the sensor value (not tuned).",
+                    "sigma_gyro and q_bg are fixed to the sensor values (not tuned).",
         "chi_cal": float(chi_cal),
         "fixed": fixed,
         "L0": result["L0"]["params"],

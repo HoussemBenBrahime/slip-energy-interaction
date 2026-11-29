@@ -241,7 +241,7 @@ def main():
         hresults = pool.map(replay_run, hjobs)
 
     print(f"EKF PARAMETERS (configs/ekf.yaml, tuned on the {len(ekf_cfg['tuning']['tuning_run_ids'])} "
-          f"'{ekf_cfg['tuning']['tuning_purpose']}' runs; sigma_gyro fixed to the sensor value)")
+          f"'{ekf_cfg['tuning']['tuning_purpose']}' runs; sigma_gyro and q_bg fixed to the sensor values)")
     print(f"superseded tuning runs: {ekf_cfg['tuning']['superseded_tuning_runs']}")
     print(f"chi_cal = {ekf_cfg['chi_cal']:.4f}   fixed: " + ", ".join(
         f"{k} = {v:g}" for k, v in ekf_cfg["fixed"].items()))
