@@ -140,6 +140,116 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - **Evidence:** `logs/verify_step7a.txt` (first run) and the two diagnostics
   reported with it. The check was NOT changed.
 
+### D12. SCM shear-displacement flaw: patch Chrono SCM and re-run the pipeline — 2026-11-29
+
+- **Diagnosis (Houssem):** the 1.9 s speed / slip oscillation (first seen in
+  step 1b, limiting the slip estimator in step 7a, D9) is a modelling flaw in
+  Chrono SCM. `SCMTerrain` accumulates the Janosi shear displacement
+  (`NodeRecord.kshear`) per grid node and never resets it after the contact
+  ends, so a rear wheel rolling in the front wheel's rut mobilises shear
+  strength without slip.
+- **Evidence as supplied with the decision** (runs with this repository's
+  `sim_core`; the assistant session that wrote this entry has no record of
+  those runs, so they are reproduced in the repository by
+  `src/diag_scm_shear.py` before anything is patched, see below):
+  - distance travelled per oscillation ≈ 2 × wheelbase: 0.50 / 0.72 / 1.14 m
+    for wheelbase 0.25 / 0.36 / 0.50 m, constant across speed and wheel
+    radius, absent at 0 N;
+  - with the rear wheels offset 12 cm out of the ruts (sand, 60 N, 0.4 m/s)
+    the speed standard deviation drops from 0.025 to 0.002 m/s and the slip
+    rises from 0.14 to 0.25.
+- **Decision (Houssem):** patch SCM so that `kshear` restarts for every wheel
+  pass (set to zero for a node when its contact ends), rebuild PyChrono
+  10.0.0 in a separate conda environment (`chrono_patched`), verify the patch
+  (`src/verify_scm_patch.py`), and re-run the whole pipeline (steps 1–7a).
+  No other part of SCM is touched (sinkage, yield pressure and plastic memory
+  are kept). The patch is stored as `patches/scm_kshear_reset.patch`; every
+  run json records the Chrono build and the sha256 of the patch.
+- **Consequences:** all data generated so far (`data/`) come from the
+  unpatched build and are moved to `data/archive_unpatched/`; every number
+  reported in steps 1–7a so far is superseded by the re-run. The uncommitted
+  stage-3 work of steps 5/6 (v2) and the step 7a code are parked on the git
+  branch `pre_scm_patch`.
+- **Reproduction in the repository:** output of `src/diag_scm_shear.py`
+  (unpatched build) is kept in `logs/diag_scm_shear_unpatched.txt` and
+  `results/tables/scm_shear_unpatched.json`; the patch verification output is
+  kept in `logs/verify_scm_patch.txt`.
+
+### D13. SCM patch v2 (per-wheel-pass shear reset) adopted; v1 rejected — 2026-11-29
+
+- **First verification (patch v1, `patches/scm_kshear_reset.patch`,
+  `logs/verify_scm_patch.txt`):** checks (a)-(c) passed, (d) and (e) failed.
+  v1 reset `kshear` of a node when its ray-cast hit was lost.
+- **Build effect vs patch effect (`src/diag_scm_builds.py`,
+  `logs/diag_scm_builds.txt`):** the unmodified tag 10.0.0 was built from
+  source (env `chrono_src`) with the same compiler, flags, definitions and
+  SIMD setting (off) as the patched builds. Slip of the source build minus
+  the conda package: at most 0.00053 on the single wheel (0-20 N) and at most
+  0.00094 on the four-wheel cases, i.e. **build effect <= 0.001 slip**. Patch
+  v1 minus source build on the single wheel: +0.011 / +0.020 / +0.023 at
+  10 / 15 / 20 N. The failure of (e) was therefore caused by patch v1, not by
+  the build.
+- **Flicker (`src/diag_scm_flicker.py`, `logs/diag_scm_flicker.txt`,
+  instrumented but otherwise unmodified build,
+  `patches/scm_flicker_diag_instrumentation.patch`):** a node is ray-hit by a
+  body, missed for >= 1 step and hit again by the same body within 50 ms.
+  Single wheel at 15 N, t >= 4 s: **500 events/s**, 147 /s on nodes in
+  contact before and after the gap, **59 % of the contact nodes** (per-second
+  sets; 69 % over the whole run). Four-wheel in-rut case: 102 events/s, none
+  on nodes in contact on both sides, 19 % of the contact nodes. With v1 every
+  such event restarted the shear displacement in the middle of a wheel pass.
+- **Decision (Houssem):** v1 rule rejected. **Patch v2**
+  (`patches/scm_kshear_reset_v2.patch`): every SCM node stores an identifier
+  of the contactable that last loaded it (initially none); when a DIFFERENT
+  contactable loads the node, `kshear` is set to 0 before the accumulation
+  and the identifier is updated. The same contactable never resets `kshear`,
+  even after missed steps. Nothing else in SCM is changed. Built in env
+  `chrono_patched2` with the same flags as `chrono_src`.
+- **Verification of v2 against `chrono_src`
+  (`logs/verify_scm_patch_v2.txt`, thresholds unchanged):** (a), (b), (c),
+  (e) pass - single wheel and four-wheel out-of-rut case are identical to the
+  source build (difference 0.00000), oscillation gone (vx std 0.0251 ->
+  0.0037 m/s). **(d) FAILED:** in-rut slip 0.2527 is not between the
+  unpatched in-rut value (0.1357) and the out-of-rut value (0.2449); it is
+  0.0078 above the out-of-rut value. The check is NOT edited; it is recorded
+  as failed (F4 in Part C).
+- **Explanation of (d) (Houssem):** the expectation behind (d) was wrong. SCM
+  has no compaction-dependent strength gain, and by the Bekker-Janosi thrust
+  equation a shorter contact patch needs more slip for the same thrust. In
+  the rut the rear wheel only sinks about 9.4 mm below the surface left by
+  the front wheel (total 22.7 mm, front 13.3 mm) instead of 20.3 mm into
+  fresh soil.
+- **Measured contact lengths (`src/diag_contact_length.py`,
+  `logs/diag_contact_length.txt`, patched v2, report only):** rear wheels in
+  rut 0.046 m (extent of loaded nodes; 0.066 m counting loaded 0.02 m grid
+  columns) against 0.060 m (0.080 m) out of the rut; front wheels 0.050 m
+  (0.070 m) and 0.048 m (0.068 m). Janosi factor
+  f = 1 - K/(i l)(1 - exp(-i l / K)), K = 0.02 m, rear wheels: 0.242 (0.322)
+  in rut at slip 0.2527, 0.292 (0.363) out of rut at slip 0.2449. The
+  estimates given with the decision were about 0.044 m and 0.065 m.
+- **Limitation (carried to the paper):** SCM has no compaction-dependent
+  strength gain; with patch v2 a wheel in a rut gets no shear benefit from
+  the earlier pass and, because of its shorter contact patch, needs slightly
+  more slip than on fresh soil. Multi-pass effects of real soil are therefore
+  not represented.
+- **Consequences:** the project uses env `chrono_patched2` from now on
+  (PROJECT_CONTEXT.md section 3); every run json records `chrono_build`
+  ("patched-v2 10.0.0"), the patch file name and its sha256; training and
+  experiment runs refuse to start on any other build (`configs/run.yaml`,
+  `simulator`). All earlier data are in `data/archive_unpatched/`. The models
+  in `models/` were fitted on unpatched data and are superseded by the
+  re-run of the pipeline.
+- **Choices of the assistant to be aware of:** (i) in v2 "hit by a different
+  contactable" is implemented at the point of the shear accumulation, i.e.
+  for a node LOADED by the contactable (after SCM's no-contact test), not for
+  a bare ray-cast hit; the chassis has no collision shape, so only wheels can
+  trigger it; (ii) check (a) uses the stage-1 numbers of the baseline build
+  `chrono_src` (`results/tables/scm_shear_chrono_src.json`, written in step A
+  before the v2 run), because the source build is not bit-identical to the
+  conda package; (iii) Chrono's CMake enables Eigen's OpenMP only on a second
+  configure; all source builds were configured twice so that their compile
+  flags and definitions are identical.
+
 ---
 
 ## Part B — Changes to verification checks
@@ -221,6 +331,14 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   the held-out soil: firm 1.057, sand 0.422, wet 0.702 (v1: 0.490 / 0.592 /
   0.622). Held-out R² (L / R): firm −0.888 / −0.831, sand 0.489 / 0.443,
   wet −0.521 / −0.339.
+
+### F4. SCM patch verification check (d) failed — accepted — 2026-11-29
+
+- **Check:** patched, rear offset 0: slip between the unpatched offset-0 and
+  offset-0.12 values. **Result (patch v2):** 0.2527, bounds 0.1357 and 0.2449.
+- **Decision (Houssem):** accepted, check not edited; the expectation was
+  wrong (no compaction-dependent strength gain in SCM, shorter contact patch
+  in the rut). Explanation and measured contact lengths: D13.
 
 ### Note on accepted failures — 2026-11-29
 

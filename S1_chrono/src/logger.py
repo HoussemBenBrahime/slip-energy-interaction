@@ -31,7 +31,7 @@ from pathlib import Path
 import pandas as pd
 import pychrono as chrono
 
-from sim_core import ROOT, CONFIG_DIR, WHEEL_NAMES
+from sim_core import ROOT, CONFIG_DIR, WHEEL_NAMES, load_run_config
 
 SPLIT_DIRS = {
     "training": ROOT / "data" / "training_runs",
@@ -57,6 +57,8 @@ def _git(*args) -> str:
 def _pychrono_version() -> str:
     """PyChrono version. The conda package has no pip metadata and no
     __version__, so fall back to the conda-meta record of the environment."""
+    if BUILD_MARKER.exists():                 # PyChrono built from source (see chrono_build_info)
+        return json.loads(BUILD_MARKER.read_text()).get("pychrono_version", "unknown")
     try:
         from importlib.metadata import version
         return version("pychrono")
@@ -69,6 +71,36 @@ def _pychrono_version() -> str:
         except Exception:
             continue
     return str(getattr(chrono, "__version__", "unknown"))
+
+
+PATCH_FILE = ROOT / "patches" / "scm_kshear_reset_v2.patch"   # patch of the project build
+BUILD_MARKER = Path(sys.prefix) / "share" / "chrono" / "S1_BUILD_INFO.json"
+
+
+def chrono_build_info() -> dict:
+    """Which Chrono build is running.
+
+    A PyChrono built from source with patches/scm_kshear_reset.patch carries a
+    marker file <env>/share/chrono/S1_BUILD_INFO.json written at install time
+    (build name, sha256 of the applied patch, Chrono commit). Without the
+    marker the build is the unpatched conda package.
+    Returns chrono_build ("conda 10.0.0", "source 10.0.0", "patched 10.0.0",
+    "patched-v2 10.0.0"), chrono_patch_sha256 (patch compiled into the build,
+    None if unpatched), chrono_patch_file (its file name in patches/) and
+    patch_file_sha256 (sha256 of that file in this repository)."""
+    def sha(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
+    if BUILD_MARKER.exists():
+        m = json.loads(BUILD_MARKER.read_text())
+        # the marker names the patch file it was built with (None: source build without patch)
+        name = m.get("patch_file", PATCH_FILE.name)
+        return {"chrono_build": m["chrono_build"], "chrono_patch_sha256": m["patch_sha256"],
+                "chrono_commit": m.get("chrono_commit"), "chrono_patch_file": name,
+                "patch_file_sha256": sha(PATCH_FILE.parent / name) if name else None}
+    repo_sha = sha(PATCH_FILE)
+    return {"chrono_build": f"conda {_pychrono_version().split(' ')[0]}",
+            "chrono_patch_sha256": None, "chrono_commit": None, "chrono_patch_file": None,
+            "patch_file_sha256": repo_sha}
 
 
 def _now() -> str:
@@ -108,6 +140,22 @@ class RunLogger:
             raise RuntimeError(
                 f"split '{split}' refuses to start: git working tree is dirty or "
                 f"git is unavailable. Commit first.\n{git_status}")
+        build = chrono_build_info()
+        if split in ("training", "experiment") and build["chrono_patch_sha256"] is not None \
+                and build["chrono_patch_sha256"] != build["patch_file_sha256"]:
+            raise RuntimeError(
+                f"split '{split}' refuses to start: the patch compiled into this PyChrono build "
+                f"({build['chrono_patch_sha256']}) is not patches/{build['chrono_patch_file']} "
+                f"({build['patch_file_sha256']}).")
+        want = load_run_config().get("simulator", {})
+        if split in ("training", "experiment") and (
+                build["chrono_build"] != want.get("chrono_build")
+                or build["chrono_patch_file"] != want.get("patch_file")):
+            raise RuntimeError(
+                f"split '{split}' refuses to start: this is Chrono build '{build['chrono_build']}' "
+                f"(patch {build['chrono_patch_file']}), the project simulator is "
+                f"'{want.get('chrono_build')}' (patch {want.get('patch_file')}, conda env "
+                f"{want.get('conda_env')}), see configs/run.yaml.")
         self.dir.mkdir(parents=True, exist_ok=True)
 
         self.meta = dict(meta)
@@ -122,6 +170,7 @@ class RunLogger:
             "config_sha256": {p.name: hashlib.sha256(p.read_bytes()).hexdigest()
                               for p in sorted(CONFIG_DIR.glob("*.yaml"))},
             "pychrono_version": _pychrono_version(),
+            **build,
             "wall_start": _now(),
             "wall_end": None,
             "finished_normally": False,

@@ -1,0 +1,103 @@
+diff --git a/src/chrono_vehicle/terrain/SCMTerrain.cpp b/src/chrono_vehicle/terrain/SCMTerrain.cpp
+index fed718b..46313c8 100644
+--- a/src/chrono_vehicle/terrain/SCMTerrain.cpp
++++ b/src/chrono_vehicle/terrain/SCMTerrain.cpp
+@@ -18,6 +18,7 @@
+ // =============================================================================
+ 
+ #include <cstdio>
++#include <cstdlib>
+ #include <cmath>
+ #include <queue>
+ #include <unordered_set>
+@@ -1544,6 +1545,63 @@ void SCMLoader::ComputeInternalForces() {
+ 
+     }  // end loop on ray hits
+ 
++    // [S1 DIAGNOSTIC ONLY - reads state, changes nothing] ray-hit flicker statistics.
++    // Flicker event: a node hit by a body, then not hit for >= 1 step, then hit again by the SAME body
++    // within 50 ms. Written once per simulated second to the file named by S1_SCM_DIAG_FILE.
++    {
++        static const char* diag_file = std::getenv("S1_SCM_DIAG_FILE");
++        if (diag_file) {
++            double t_now = GetSystem()->GetChTime();
++            long gap_max = std::lround(0.05 / GetSystem()->GetStep());
++            int sec = (int)std::floor(t_now + 1e-9);
++            if (sec != m_diag_sec) {
++                if (m_diag_sec >= 0) {
++                    size_t both_sec = 0, both_all = 0;
++                    for (const auto& n : m_diag_flick_sec) both_sec += m_diag_contact_sec.count(n);
++                    for (const auto& n : m_diag_flick_all) both_all += m_diag_contact_all.count(n);
++                    FILE* fp = std::fopen(diag_file, "a");
++                    if (fp) {
++                        std::fprintf(fp, "%d %ld %ld %ld %ld %ld %ld %zu %zu %zu %zu\n", m_diag_sec, m_diag_n[0],
++                                     m_diag_n[1], m_diag_n[2], m_diag_n[3], m_diag_n[4], m_diag_n[5],
++                                     m_diag_contact_sec.size(), both_sec, m_diag_contact_all.size(), both_all);
++                        std::fclose(fp);
++                    }
++                }
++                m_diag_sec = sec;
++                for (auto& v : m_diag_n) v = 0;
++                m_diag_contact_sec.clear();
++                m_diag_flick_sec.clear();
++            }
++            m_diag_step++;
++            m_diag_n[0]++;  // steps
++            for (const auto& h : hits) {
++                const auto& nrd = m_grid_map.at(h.first);
++                bool contact = nrd.sigma > 0;
++                const void* body = static_cast<const void*>(h.second.contactable);
++                m_diag_n[1]++;  // hit node-steps
++                if (contact) {
++                    m_diag_n[2]++;  // contact node-steps
++                    m_diag_contact_sec.insert(h.first);
++                    m_diag_contact_all.insert(h.first);
++                }
++                auto it = m_diag_last.find(h.first);
++                if (it != m_diag_last.end() && it->second.body == body) {
++                    long gap = m_diag_step - it->second.step - 1;  // missed steps
++                    if (gap >= 1 && gap <= gap_max) {
++                        m_diag_n[3]++;  // flicker events
++                        m_diag_flick_sec.insert(h.first);
++                        m_diag_flick_all.insert(h.first);
++                        if (it->second.contact && contact)
++                            m_diag_n[4]++;  // in contact before and after the gap
++                        if (nrd.kshear != 0)
++                            m_diag_n[5]++;  // node carries shear displacement at the re-hit
++                    }
++                }
++                m_diag_last[h.first] = DiagRec{body, m_diag_step, contact};
++            }
++        }
++    }
++
+     // Create loads for bodies and nodes to apply the accumulated terrain force/torque for each of them
+     if (!m_cosim_mode) {
+         for (const auto& f : m_body_forces) {
+diff --git a/src/chrono_vehicle/terrain/SCMTerrain.h b/src/chrono_vehicle/terrain/SCMTerrain.h
+index 50b7ece..ca07bf2 100644
+--- a/src/chrono_vehicle/terrain/SCMTerrain.h
++++ b/src/chrono_vehicle/terrain/SCMTerrain.h
+@@ -23,6 +23,7 @@
+ #include <string>
+ #include <ostream>
+ #include <unordered_map>
++#include <unordered_set>
+ 
+ #include "chrono/core/ChTimer.h"
+ #include "chrono/assets/ChVisualShapeTriangleMesh.h"
+@@ -644,6 +645,14 @@ class CH_VEHICLE_API SCMLoader : public ChLoadContainer {
+     int m_num_contact_patches;
+     int m_num_erosion_nodes;
+ 
++    // [S1 DIAGNOSTIC ONLY - no effect on the simulation] ray-hit flicker statistics
++    struct DiagRec { const void* body; long step; bool contact; };
++    std::unordered_map<ChVector2i, DiagRec, CoordHash> m_diag_last;
++    std::unordered_set<ChVector2i, CoordHash> m_diag_contact_sec, m_diag_flick_sec, m_diag_contact_all, m_diag_flick_all;
++    long m_diag_step = 0;
++    int m_diag_sec = -1;
++    long m_diag_n[6] = {0, 0, 0, 0, 0, 0};
++
+     friend class SCMTerrain;
+     friend class ChScmVisualizationVSG;
+ };

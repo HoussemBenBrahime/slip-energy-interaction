@@ -4,3 +4,10 @@
 standstill_s: 5.0     # every run starts with this standstill (zero wheel command)
                       # for gyro-bias initialisation; the drawbar load is applied
                       # when it ends. Design decision after the step 5 diagnosis.
+
+# Simulator build of the project (deviations D12, D13). Runs with split
+# 'training' or 'experiment' refuse to start on any other Chrono build.
+simulator:
+  conda_env: chrono_patched2
+  chrono_build: "patched-v2 10.0.0"
+  patch_file: scm_kshear_reset_v2.patch

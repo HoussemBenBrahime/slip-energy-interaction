@@ -1,0 +1,51 @@
+diff --git a/src/chrono_vehicle/terrain/SCMTerrain.cpp b/src/chrono_vehicle/terrain/SCMTerrain.cpp
+index fed718b..dc3c4a4 100644
+--- a/src/chrono_vehicle/terrain/SCMTerrain.cpp
++++ b/src/chrono_vehicle/terrain/SCMTerrain.cpp
+@@ -1544,6 +1544,24 @@ void SCMLoader::ComputeInternalForces() {
+ 
+     }  // end loop on ray hits
+ 
++    // [S1 patch: per-pass shear reset]
++    // The Janosi-Hanamoto shear displacement (kshear) of a node is accumulated while a contactable
++    // passes over it. Without this reset it is never cleared, so a second wheel rolling in the rut
++    // of a first one starts with the shear displacement left by the first wheel and mobilizes shear
++    // strength without slipping. Here kshear restarts for every pass: a node that had a ray-cast hit
++    // at the previous step and has none at this step gets kshear = 0.
++    // Nothing else is modified (sinkage, sigma_yield and the plastic memory of the node are kept).
++    for (const auto& ij_prev : m_prev_hit_nodes) {
++        if (hits.find(ij_prev) == hits.end()) {
++            auto p_prev = m_grid_map.find(ij_prev);
++            if (p_prev != m_grid_map.end())
++                p_prev->second.kshear = 0;
++        }
++    }
++    m_prev_hit_nodes.clear();
++    for (const auto& h : hits)
++        m_prev_hit_nodes.insert(h.first);
++
+     // Create loads for bodies and nodes to apply the accumulated terrain force/torque for each of them
+     if (!m_cosim_mode) {
+         for (const auto& f : m_body_forces) {
+diff --git a/src/chrono_vehicle/terrain/SCMTerrain.h b/src/chrono_vehicle/terrain/SCMTerrain.h
+index 50b7ece..daa2667 100644
+--- a/src/chrono_vehicle/terrain/SCMTerrain.h
++++ b/src/chrono_vehicle/terrain/SCMTerrain.h
+@@ -23,6 +23,7 @@
+ #include <string>
+ #include <ostream>
+ #include <unordered_map>
++#include <unordered_set>
+ 
+ #include "chrono/core/ChTimer.h"
+ #include "chrono/assets/ChVisualShapeTriangleMesh.h"
+@@ -581,6 +582,9 @@ class CH_VEHICLE_API SCMLoader : public ChLoadContainer {
+     std::unordered_map<ChVector2i, NodeRecord, CoordHash> m_grid_map;  ///< modified grid nodes (persistent)
+     std::vector<ChVector2i> m_modified_nodes;                          ///< modified grid nodes (current)
+ 
++    // [S1 patch: per-pass shear reset] grid nodes with a ray-cast hit at the previous step
++    std::unordered_set<ChVector2i, CoordHash> m_prev_hit_nodes;
++
+     ChAABB m_aabb;    ///< user-specified SCM terrain boundary
+     bool m_boundary;  ///< user-specified SCM terrain boundary?
+ 

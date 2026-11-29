@@ -1,0 +1,45 @@
+diff --git a/src/chrono_vehicle/terrain/SCMTerrain.cpp b/src/chrono_vehicle/terrain/SCMTerrain.cpp
+index fed718b..a5e742d 100644
+--- a/src/chrono_vehicle/terrain/SCMTerrain.cpp
++++ b/src/chrono_vehicle/terrain/SCMTerrain.cpp
+@@ -1443,6 +1443,18 @@ void SCMLoader::ComputeInternalForces() {
+         nr.sinkage = p_hit_offset;
+         nr.level = nr.hit_level;
+ 
++        // [S1 patch v2: per-wheel-pass shear reset]
++        // The Janosi-Hanamoto shear displacement (kshear) of a node is never cleared in SCM, so a
++        // second wheel rolling in the rut of a first one starts with the shear displacement left by
++        // the first wheel and mobilizes shear strength without slipping. Here each node remembers the
++        // contactable that last loaded it; when a DIFFERENT contactable loads the node, kshear restarts
++        // from 0. The same contactable never resets kshear, even after missed steps. The pointer is
++        // used as an identifier only (never dereferenced). Nothing else is modified.
++        if (nr.last_contactable != static_cast<const void*>(contactable)) {
++            nr.kshear = 0;
++            nr.last_contactable = static_cast<const void*>(contactable);
++        }
++
+         // Accumulate shear for Janosi-Hanamoto (along local tangent direction)
+         nr.kshear += Vdot(speed_abs, -T) * GetSystem()->GetStep();
+ 
+diff --git a/src/chrono_vehicle/terrain/SCMTerrain.h b/src/chrono_vehicle/terrain/SCMTerrain.h
+index 50b7ece..d9b4f94 100644
+--- a/src/chrono_vehicle/terrain/SCMTerrain.h
++++ b/src/chrono_vehicle/terrain/SCMTerrain.h
+@@ -436,6 +436,7 @@ class CH_VEHICLE_API SCMLoader : public ChLoadContainer {
+         bool erosion;              // for bulldozing
+         double massremainder;      // for bulldozing
+         double step_plastic_flow;  // for bulldozing
++        const void* last_contactable;  // [S1 patch v2] identity of the contactable that last loaded this node
+ 
+         NodeRecord() : NodeRecord(0, 0, ChVector3d(0, 0, 1)) {}
+         ~NodeRecord() {}
+@@ -454,7 +455,8 @@ class CH_VEHICLE_API SCMLoader : public ChLoadContainer {
+               tau(0),
+               erosion(false),
+               massremainder(0),
+-              step_plastic_flow(0) {}
++              step_plastic_flow(0),
++              last_contactable(nullptr) {}
+     };
+ 
+     // Hash function for a pair of integer grid coordinates

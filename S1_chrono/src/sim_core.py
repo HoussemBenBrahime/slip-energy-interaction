@@ -123,7 +123,13 @@ class SkidSteerSim:
 
     def __init__(self, soil_name: str, step: float = 1e-3, grid: float = 0.02,
                  terrain_size=(8, 3), start_xy=(-3, 0), start_yaw: float = 0.0,
-                 field: str | None = None):
+                 field: str | None = None,
+                 wheelbase: float | None = None, rear_offset: float = 0.0):
+        # wheelbase / rear_offset: DIAGNOSTICS ONLY (src/diag_scm_shear.py,
+        # src/verify_scm_patch.py). wheelbase overrides configs/robot.yaml;
+        # rear_offset [m] moves both rear wheels outward (away from the centre
+        # line) so that they do not roll in the ruts of the front wheels.
+        # Every other script leaves the defaults (None, 0.0).
         self.field_name = field
         self.field = load_field_config(field) if field is not None else None
         if self.field is not None:
@@ -143,7 +149,8 @@ class SkidSteerSim:
         rc, wc = self.robot["chassis"], self.robot["wheel"]
         self.wheel_radius = float(wc["radius"])
         self.wheel_width = float(wc["width"])
-        self.wheelbase = float(self.robot["wheelbase"])
+        self.wheelbase = float(self.robot["wheelbase"]) if wheelbase is None else float(wheelbase)
+        self.rear_offset = float(rear_offset)
         self.track = float(self.robot["track"])
         self.max_wheel_speed = float(self.robot["max_wheel_speed"])
         self.static_power = float(self.robot["static_power"])
@@ -185,8 +192,9 @@ class SkidSteerSim:
         # ---------------------------------------------------------- wheels + motors
         density = float(wc["mass"]) / (math.pi * r**2 * self.wheel_width)
         hx, hy = self.wheelbase / 2.0, self.track / 2.0
-        local_pos = {"FL": (+hx, +hy), "RL": (-hx, +hy),
-                     "FR": (+hx, -hy), "RR": (-hx, -hy)}
+        ro = self.rear_offset
+        local_pos = {"FL": (+hx, +hy), "RL": (-hx, +hy + ro),
+                     "FR": (+hx, -hy), "RR": (-hx, -hy - ro)}
         # Motor rotates about its frame Z axis; put Z along the axle (+Y) so a
         # positive speed drives the robot towards +X.
         motor_rot = rot * chrono.QuatFromAngleX(-math.pi / 2.0)
@@ -235,7 +243,7 @@ class SkidSteerSim:
             self.chassis,
             chrono.ChVector3d(0, 0, -com_dz),
             chrono.ChVector3d(self.wheelbase + 2 * r + 2 * margin,
-                              self.track + self.wheel_width + 2 * margin,
+                              self.track + 2 * self.rear_offset + self.wheel_width + 2 * margin,
                               2 * r + 2 * margin))
 
         # ---------------------------------------------------------- external load
