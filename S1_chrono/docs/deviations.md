@@ -433,6 +433,21 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - **Decision (Houssem):** accepted, check not changed, data not regenerated;
   edge rows are excluded from all training labels (D15).
 
+### D17 (F6). Step 4b check (d) (calibration) failed for v3 — accepted — 2026-11-29
+
+- **Check:** calibration: 1-sigma coverage in [0.55, 0.80], 2-sigma in
+  [0.88, 0.99] (in-distribution test, all soils, both sides).
+  **Result (slip_mlp_v3):** 1-sigma coverage 0.8397 > 0.80; 2-sigma 0.9667 in
+  range. The estimator is under-confident on every soil and side (1-sigma
+  0.82-0.88). v2: 0.7707 / 0.9471 (passed).
+- **Decision (Houssem):** accepted; not recalibrated; check not changed.
+- **Why accepted:** under-confidence makes L1 trust lambda_hat less, which
+  works against the L1 hypothesis (conservative); the 1 / 2-sigma pattern
+  reflects heavy-tailed errors, not a broken variance; EKF consistency is
+  tested end-to-end by `verify_step5.py` check (d). Not recalibrated, because
+  that would add a method step after seeing test results.
+- **Evidence:** `logs/v3/verify_step4b.txt`.
+
 ### Note on accepted failures — 2026-11-29
 
 From pre-registration (step 7b) on, pass criteria are fixed before running
