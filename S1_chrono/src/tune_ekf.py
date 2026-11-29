@@ -156,6 +156,10 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--generate", action="store_true", help="create the tuning runs and exit")
     ap.add_argument("--workers", type=int, default=24)
+    ap.add_argument("--modes", nargs="+", default=list(MODES), choices=list(MODES),
+                    help="modes to tune; the others keep their parameters from the existing "
+                         "configs/ekf.yaml (e.g. --modes L1 after a new slip estimator: "
+                         "L0 does not use lambda_hat)")
     args = ap.parse_args()
     tcfg = load_tuning_config()
     if args.generate:
@@ -169,6 +173,13 @@ def main():
     chi_cal = calibrate_chi(runs, r, track)
     print(f"tuning runs: {len(runs)} ({', '.join(x['run_id'] for x in runs)})")
     print(f"chi_cal (pooled soils) = {chi_cal:.4f}", flush=True)
+    kept = [m for m in MODES if m not in args.modes]
+    old = yaml.safe_load(open(CONFIG_DIR / "ekf.yaml")) if kept else None
+    if kept:
+        assert abs(float(old["chi_cal"]) - chi_cal) < 1e-9, "chi_cal changed: tuning runs differ"
+        assert old["tuning"]["tuning_run_ids"] == [x["run_id"] for x in runs]
+        print(f"modes tuned now: {args.modes} (slip estimator {load_estimator_version()}); "
+              f"kept unchanged from configs/ekf.yaml: {kept}", flush=True)
 
     fixed = {k: float(v) for k, v in tcfg["fixed"].items()}
     # sigma_gyro: fixed to the sensor value, density * sqrt(rate) (not tuned)
@@ -198,7 +209,12 @@ def main():
     result = {}
     with mp.get_context("spawn").Pool(args.workers, initializer=_init_worker,
                                       initargs=(tcfg,)) as pool:
-        for mode in MODES:
+        for mode in kept:
+            result[mode] = {"params": {k: float(v) for k, v in old[mode].items()},
+                            **old["tuning"]["details"][mode]}
+            print(f"{mode}: kept, objective {result[mode]['objective']:.5f}; "
+                  + ", ".join(f"{k} = {v:.5g}" for k, v in result[mode]["params"].items()))
+        for mode in args.modes:
             # stage 1: same candidates for both modes (q_pos does not change the objective)
             res = pool.map(evaluate, [(mode, full(c, 0.0), r, track) for c in cands])
             objs = np.array([o for o, _ in res])
@@ -245,6 +261,11 @@ def main():
             "tuning_standstill_s": float(load_run_config()["standstill_s"]),
             "superseded_tuning_runs": tcfg["runs"]["superseded"],
             "slip_estimator_version": load_estimator_version(),
+            "slip_estimator_version_at_tuning": {
+                **{m: (old["tuning"].get("slip_estimator_version_at_tuning", {}).get(
+                    m, old["tuning"]["slip_estimator_version"])) for m in kept},
+                **{m: load_estimator_version() for m in args.modes}},
+            "modes_tuned_in_last_run": list(args.modes),
             "git_commit": _git("rev-parse", "HEAD"),
         },
     }

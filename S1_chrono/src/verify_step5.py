@@ -1,7 +1,8 @@
 """verify_step5.py - verification of Step 5 (EKF localisation L0 / L1).
 
 Replays the EKF on runs that were never used for tuning: the 30 MLP test runs
-(models/split_v1.json) and the 6 diag runs of step 4b. Variants:
+(the test list of v1's split, models/archive/split_v1.json; the same runs are
+test runs in every later split) and the 6 diag runs of step 4b. Variants:
     L0, L1                     the two experiment modes (configs/ekf.yaml)
     odom_only   REFERENCE      encoders only, no gyro, no slip, nominal track
     L1_oracle   REFERENCE      L1 fed the TRUE smoothed slip with tiny variance
@@ -213,7 +214,7 @@ def main():
 
     wall0 = time.time()
     ekf_cfg = yaml.safe_load(open(CONFIG_DIR / "ekf.yaml"))
-    split = json.load(open(ROOT / "models" / "split_v1.json"))
+    split = json.load(open(ROOT / "models" / "archive" / "split_v1.json"))
     robot = load_robot_config()
     r, track = float(robot["wheel"]["radius"]), float(robot["track"])
 

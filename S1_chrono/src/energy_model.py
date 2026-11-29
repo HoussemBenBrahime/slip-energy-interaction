@@ -44,6 +44,11 @@ MODELS_DIR = ROOT / "models"
 RATE_HZ = 100.0
 
 
+def _estimator_version():
+    from slip_estimator import load_estimator_config
+    return load_estimator_config()["version"]
+
+
 def load_energy_config():
     with open(CONFIG_DIR / "energy.yaml") as f:
         return yaml.safe_load(f)
@@ -253,7 +258,7 @@ def main():
         "n_fit_windows": {s: int((win.soil == s).sum()) for s in soils},
         "fit_run_ids": fit_ids, "heldout_run_ids": held_ids,
         "fit_purpose": ecfg["runs"]["purpose"], "split_seed": int(ecfg["split"]["seed"]),
-        "slip_estimator_version": json.load(open(MODELS_DIR / "slip_mlp_v1.json"))["version"],
+        "slip_estimator_version": _estimator_version(),
         "git_commit": _git("rev-parse", "HEAD"),
         "git_dirty": _git("status", "--porcelain") != "",
     })

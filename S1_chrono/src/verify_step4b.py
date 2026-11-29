@@ -370,8 +370,10 @@ def main():
           + "; per side: " + ", ".join(
               f"{h}-{s} {M[('mlp', 'loso', h, s)]['mae'] / M[('zero', 'loso', h, s)]['mae']:.3f}"
               for h in loso for s in "LR"))
-    checks.append(("(c) LOSO: MLP MAE < zero-slip MAE on every held-out soil",
-                   all(v < 1.0 for v in ratios_c.values())))
+    # (c) is REPORT ONLY from D14 on (docs/deviations.md): the experiment uses trained
+    # soils only (D3, D11). The numbers are still printed; it does not block.
+    report_only = [("(c) LOSO: MLP MAE < zero-slip MAE on every held-out soil",
+                    all(v < 1.0 for v in ratios_c.values()))]
 
     mu, var = pred["indist"]["mlp"]
     err, sig = np.abs(mu - Yt), np.sqrt(var)
@@ -468,7 +470,7 @@ def main():
         ax.grid(alpha=0.3)
     axes[0].set_ylabel("lambda_hat (MLP)")
     axes[0].legend(markerscale=4)
-    fig.suptitle(f"Step 4b: slip estimator v1, predicted vs true slip, in-distribution test runs "
+    fig.suptitle(f"Step 4b: slip estimator {version}, predicted vs true slip, in-distribution test runs "
                  f"(4000 random samples per soil group)")
     fig.tight_layout()
     fig.savefig(ROOT / "results" / "figures" / "step4b_pred_vs_true.png", dpi=150)
@@ -494,8 +496,11 @@ def main():
     print("\nfigures: results/figures/step4b_pred_vs_true.png, results/figures/step4b_timeseries.png")
 
     print()
-    for name, ok in checks:
-        print(f"{'PASS' if ok else 'FAIL'}  {name}")
+    for name, ok in sorted(checks + report_only):
+        if (name, ok) in report_only:
+            print(f"REPORT ONLY (D14, not blocking): {'would pass' if ok else 'would FAIL'}  {name}")
+        else:
+            print(f"{'PASS' if ok else 'FAIL'}  {name}")
     all_ok = all(ok for _, ok in checks)
     print(f"\nALL CHECKS: {'PASS' if all_ok else 'FAIL'}")
     return 0 if all_ok else 1

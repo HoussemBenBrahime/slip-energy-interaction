@@ -1,7 +1,8 @@
 # Slip estimator (step 4b): small MLP, shared by all four conditions.
 # It may use ONLY meas_* and cmd_* columns (asserted in src/slip_estimator.py).
 
-version: v2
+version: v3      # v3: same data design, split rules and settings as v2, re-generated and
+                 # re-trained on the patched simulator (chrono_patched2, D13/D14)
 
 # Training data (v2, step 4c): the 150 step-command runs of v1
 # (configs/training.yaml) plus the 120 closed-loop-style runs of

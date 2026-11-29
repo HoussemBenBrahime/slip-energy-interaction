@@ -21,3 +21,11 @@ train_patches:
     - {x_min: -9.0, x_max: -5.0, y_min: -8.0, y_max: -2.0, soil: wet}    # 4 x 6
     - {x_min: -2.0, x_max:  2.0, y_min: -3.0, y_max:  1.0, soil: sand}   # 4 x 4
     - {x_min:  4.0, x_max: 10.0, y_min: -8.0, y_max: -4.0, soil: wet}    # 6 x 4
+
+# Test field for the closed-loop mission (step 7a): 30 x 12 m firm, one sand
+# patch across the straight line from start to goal.
+test_mission:
+  background: firm
+  size: [30, 12]
+  patches:
+    - {x_min: -2.0, x_max: 2.0, y_min: -3.0, y_max: 3.0, soil: sand}

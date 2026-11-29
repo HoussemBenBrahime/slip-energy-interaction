@@ -3,7 +3,7 @@
 REPORT ONLY, no refit: 4 NEW runs (split "training", purpose
 "energy_check_highload", seeds 300124-300127, 60 s with the common standstill,
 excitation policy of gen_training.py): 2 wet + 2 sand, drawbar 60-80 N.
-Prints the MAPE of models/energy_v1.json per soil and the predicted / true
+Prints the MAPE of models/energy_<version>.json per soil and the predicted / true
 energy ratio per run.
 
 Usage:  python src/diag_step6_highload.py     (generation needs a clean git tree)

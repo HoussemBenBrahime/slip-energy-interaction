@@ -1,9 +1,10 @@
 # Predicted-energy model used by planner P1 (step 6): INPUT settings of
-# src/energy_model.py. The fitted model is written to models/energy_v1.json.
+# src/energy_model.py. The fitted model is written to models/energy_<version>.json.
 # The model is fitted on SENSOR-measurable power (meas_tau * meas_w), never on
 # the true outcome energy (E_motor), and only on the energy-fit runs below.
 
-version: v1
+version: v3      # v3: energy-fit runs re-generated on the patched simulator, lambda_hat from
+                 # slip_mlp_v3 (v1: models/archive; v2 was fitted with slip_mlp_v2, unpatched)
 
 # Energy-fit runs: NEW runs, split "training", purpose "energy_fit",
 # excitation policy of gen_training.py (settings from configs/training.yaml:

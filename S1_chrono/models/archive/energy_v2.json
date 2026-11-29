@@ -1,0 +1,88 @@
+{
+ "version": "v2",
+ "model": "P_hat = P_static + v * (a[soil] + b*lambda_hat + c*kappa + d*F); energy_per_metre = P_hat / (v * (1 - lambda_hat))",
+ "units": {
+  "a": "N",
+  "b": "N",
+  "c": "N.m",
+  "d": "-",
+  "P": "W",
+  "v": "m/s",
+  "kappa": "1/m",
+  "F": "N"
+ },
+ "target": "sensor power: sum over wheels max(0, meas_tau*meas_w) + P_static (never the true outcome energy)",
+ "p_static": 15.0,
+ "window_s": 1.0,
+ "soils": [
+  "firm",
+  "sand",
+  "wet"
+ ],
+ "standstill_s": 5.0,
+ "full": {
+  "a": {
+   "firm": 29.146888927383085,
+   "sand": 53.27332091566443,
+   "wet": 8.640113073688372
+  },
+  "b": 25.775688574754103,
+  "c": 10.75595575853494,
+  "d": 0.9155749372355615,
+  "fit_mape_pct": 2.8367191169078074
+ },
+ "map_only": {
+  "a": {
+   "firm": 27.458934317569344,
+   "sand": 52.88672820804309,
+   "wet": 11.515715717177802
+  },
+  "b": 0.0,
+  "c": 11.40817703254659,
+  "d": 0.9747792934894761,
+  "fit_mape_pct": 2.9051430373011544
+ },
+ "median_lambda_hat": {
+  "firm": 0.05335134902969003,
+  "sand": 0.07108759064227342,
+  "wet": 0.24533978543244303
+ },
+ "n_fit_windows": {
+  "firm": 483,
+  "sand": 251,
+  "wet": 256
+ },
+ "fit_run_ids": [
+  "efit_firm_00",
+  "efit_firm_01",
+  "efit_firm_03",
+  "efit_firm_04",
+  "efit_firm_05",
+  "efit_sand_06",
+  "efit_sand_07",
+  "efit_sand_09",
+  "efit_sand_11",
+  "efit_wet_13",
+  "efit_wet_14",
+  "efit_wet_15",
+  "efit_wet_17",
+  "efit_field_18",
+  "efit_field_19",
+  "efit_field_20",
+  "efit_field_21",
+  "efit_field_23"
+ ],
+ "heldout_run_ids": [
+  "efit_field_22",
+  "efit_firm_02",
+  "efit_sand_08",
+  "efit_sand_10",
+  "efit_wet_12",
+  "efit_wet_16"
+ ],
+ "fit_purpose": "energy_fit",
+ "split_seed": 61,
+ "slip_estimator_version": "v2",
+ "git_commit": "3f0b7eb5c22f526ad21bfc042da05e98361fa3e2",
+ "git_dirty": true
+}

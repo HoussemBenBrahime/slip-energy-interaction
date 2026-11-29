@@ -1,6 +1,6 @@
 """verify_step6.py - verification of Step 6 (predicted-energy model for P1).
 
-Evaluates models/energy_v1.json on the 6 HELD-OUT energy-fit runs (never used
+Evaluates models/energy_<version>.json on the 6 HELD-OUT energy-fit runs (never used
 in the fit), prints the tables and automatic checks (a)-(e), the report-only
 comparison full model vs map-only model, and saves
 results/figures/step6_energy_fit.png. Nothing is fitted or tuned here.

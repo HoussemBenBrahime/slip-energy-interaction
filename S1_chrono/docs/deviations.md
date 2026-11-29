@@ -250,6 +250,32 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   configure; all source builds were configured twice so that their compile
   flags and definitions are identical.
 
+### D14. Re-run of the pipeline on the patched simulator (v3): decisions taken BEFORE running — 2026-11-29
+
+- **Decided by Houssem before any v3 run was generated:**
+  1. `verify_step4b.py` check (c) (leave-one-soil-out: MLP MAE < zero-slip
+     MAE on every held-out soil) becomes **REPORT ONLY**, because the
+     experiment uses trained soils only (D3, D11). Its numbers are still
+     printed. All other checks of all steps stay blocking and unchanged.
+  2. Training data keeps the drawbar range 0-80 N. The load range of the
+     experiment is set later, in the pre-registration, after the pilot.
+  3. The pipeline is re-run with the same seeds, the same scripts and the
+     same checks on the patched simulator (env `chrono_patched2`, D13). Model
+     versions become v3 (`slip_mlp_v3`, `energy_v3`); v1 / v2 files are kept
+     in `models/archive/`. chi_cal and BOTH EKF modes are re-tuned (same
+     method, same budget, sigma_gyro and q_bg fixed). Step 7a check (e) uses
+     the v3 in-distribution test MAE per soil as reference.
+- **Note (Houssem):** on the patched simulator chi is about 1.61-1.67 for all
+  soils and radii (step 2 re-run: unpatched 1.30-1.47, depending on radius).
+  This makes L0's single calibrated chi more accurate, i.e. L0 is a stronger
+  baseline than before.
+- **Implementation:** check (c) is printed as "REPORT ONLY (D14, not
+  blocking)" and is excluded from "ALL CHECKS"; committed before the v3 runs.
+  The step 5 / 6 / 7a code parked on branch `pre_scm_patch` (tune_ekf
+  `--modes`, energy-model version lookup, mission.py, planner.py,
+  verify_step7a.py, field `test_mission`) is brought back to `main` in the
+  same commit, without the v2 results (`configs/ekf.yaml`, figures).
+
 ---
 
 ## Part B — Changes to verification checks
@@ -289,6 +315,13 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   not used; this is recorded in `configs/ekf.yaml`.
 - **Who decided:** Houssem (new runs and purpose name); the assistant adapted
   the check text accordingly.
+
+### C4. Step 4b check (c) (LOSO) → report only — 2026-11-29
+
+- **Original:** blocking check "LOSO: MLP MAE < zero-slip MAE on every
+  held-out soil" (failed for v2 on firm, accepted as D11).
+- **Revised:** report only from the v3 re-run on; decided before running
+  (D14). Reason: the experiment uses trained soils only (D3, D11).
 
 ---
 
