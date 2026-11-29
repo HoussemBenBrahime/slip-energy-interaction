@@ -129,7 +129,10 @@ class SkidSteerSim:
     def __init__(self, soil_name: str, step: float = 1e-3, grid: float = 0.02,
                  terrain_size=(8, 3), start_xy=(-3, 0), start_yaw: float = 0.0,
                  field: str | None = None,
-                 wheelbase: float | None = None, rear_offset: float = 0.0):
+                 wheelbase: float | None = None, rear_offset: float = 0.0,
+                 rigid_ground: bool = False):
+        # rigid_ground: DIAGNOSTICS ONLY (src/diag_drift.py, D21a): no SCM soil;
+        # the wheels roll on a fixed flat rigid box (SMC contact, default material).
         # wheelbase / rear_offset: DIAGNOSTICS ONLY (src/diag_scm_shear.py,
         # src/verify_scm_patch.py). wheelbase overrides configs/robot.yaml;
         # rear_offset [m] moves both rear wheels outward (away from the centre
@@ -227,6 +230,19 @@ class SkidSteerSim:
 
         # ---------------------------------------------------------- SCM soil
         s = self.soil
+        self.rigid_ground = bool(rigid_ground)
+        if self.rigid_ground:
+            self.terrain = None
+            ground = chrono.ChBodyEasyBox(float(terrain_size[0]), float(terrain_size[1]), 0.2,
+                                          1000.0, False, True, chrono.ChContactMaterialSMC())
+            ground.SetPos(chrono.ChVector3d(0, 0, -0.1))        # top face at z = 0
+            ground.SetFixed(True)
+            self.sys.Add(ground)
+            self._ground = ground
+            self._acc = self.chassis.AddAccumulator()
+            self._ext_force = chrono.ChVector3d(0, 0, 0)
+            self._ext_point = chrono.ChVector3d(0, 0, 0)
+            return
         self.terrain = veh.SCMTerrain(self.sys, False)
         self.terrain.SetSoilParameters(
             s["Kphi"], s["Kc"], s["n"], s["cohesion"], s["friction"],
@@ -309,8 +325,9 @@ class SkidSteerSim:
         self.chassis.EmptyAccumulator(self._acc)
         self.chassis.AccumulateForce(self._acc, self._ext_force, self._ext_point, True)
 
-        self.terrain.Synchronize(self.time)
-        self.terrain.Advance(dt)
+        if self.terrain is not None:
+            self.terrain.Synchronize(self.time)
+            self.terrain.Advance(dt)
         self.sys.DoStepDynamics(dt)
         self.time += dt
 

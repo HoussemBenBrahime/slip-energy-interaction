@@ -1,0 +1,58 @@
+[
+ {
+  "setup": "patched-v2 10.0.0 / rigid ground",
+  "build": {
+   "chrono_build": "patched-v2 10.0.0",
+   "chrono_patch_sha256": "fe2bd42aef5c9668c07686d6d808e547e0593f5dffd39d0a75ee8986217ef838",
+   "chrono_commit": "9faf13dd8f1128dd75ed233a9627027b0422c3f7",
+   "chrono_patch_file": "scm_kshear_reset_v2.patch",
+   "patch_file_sha256": "fe2bd42aef5c9668c07686d6d808e547e0593f5dffd39d0a75ee8986217ef838"
+  },
+  "run": {
+   "case": "h000_F60_rigid",
+   "heading_deg": 0.0,
+   "drawbar_N": 60.0,
+   "wheel_order": "FL RL FR RR",
+   "seed": 420001,
+   "forward_m": 9.096320855386839,
+   "lat_m": 0.333551885894651,
+   "dy_world_m": 0.333551885894651,
+   "per_30m": 1.100066360446559,
+   "vy_mean_mm_s": 0.07128025718234261,
+   "yaw_deg": 6.413986194107286,
+   "gyro_deg_raw": 4.555373222421347,
+   "gyro_deg_debiased": 5.634235774157819,
+   "gyro_bias_standstill_dps": -0.035962085057882384,
+   "tau_left": 1.320821382854974,
+   "tau_right": 1.3447933171995992
+  }
+ },
+ {
+  "setup": "source 10.0.0 / SCM",
+  "build": {
+   "chrono_build": "source 10.0.0",
+   "chrono_patch_sha256": null,
+   "chrono_commit": "9faf13dd8f1128dd75ed233a9627027b0422c3f7",
+   "chrono_patch_file": null,
+   "patch_file_sha256": null
+  },
+  "run": {
+   "case": "h000_F60",
+   "heading_deg": 0.0,
+   "drawbar_N": 60.0,
+   "wheel_order": "FL RL FR RR",
+   "seed": 420001,
+   "forward_m": 11.000784985567645,
+   "lat_m": 0.12132840487603062,
+   "dy_world_m": 0.12132840487603062,
+   "per_30m": 0.3308720378642235,
+   "vy_mean_mm_s": 0.09348440789653875,
+   "yaw_deg": 1.257852429470887,
+   "gyro_deg_raw": -0.5958153137450276,
+   "gyro_deg_debiased": 0.8170941179860567,
+   "gyro_bias_standstill_dps": -0.04709698105770282,
+   "tau_left": 2.2049961448378665,
+   "tau_right": 2.160260267163182
+  }
+ }
+]

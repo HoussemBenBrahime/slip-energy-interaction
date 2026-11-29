@@ -378,6 +378,46 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - **Evidence:** `logs/v3/tune_ekf_d19.txt`, `logs/v3/verify_step5_d19.txt`,
   `logs/v3/verify_step7a_d19.txt`.
 
+### D20. Robot footprint in P1's cost map — 2026-11-29
+
+- **Why (Houssem):** in step 7b P1 planned the robot CENTRE next to costly
+  cells (mean estimated |y| 2.48 m against the strip edge at 2.50 m), so the
+  wheels were in the sand. Correctness fix; it works against the interaction
+  hypothesis.
+- **What:** before planning, each cell's cost becomes the maximum cost within
+  the robot's half-width 0.30 m (dilation on the grid), for P1 and P1static.
+  P0 unchanged. `verify_step7b.py` re-run, no check changed.
+- **Implementation (assistant):** `footprint_half_width: 0.30` in
+  `configs/cost_map.yaml`; with the 0.25 m grid the disc of 0.30 m covers the
+  cell and its 4 edge neighbours (diagonals are 0.354 m away). The learned
+  (undilated) map is kept and saved; the planner gets the dilated one.
+
+### D21. Lateral drift diagnostic (step 7c, part 1) — 2026-11-29
+
+- **D21a (Houssem): physical left yaw accepted as a simulator property.**
+  Open loop on uniform firm soil the robot yaws to its own left: 0.23-0.25 m
+  lateral drift per 30 m at 60 N, 0.02-0.06 m at 0 N, body-fixed (follows
+  the heading), left wheel torque about 2 % above the right one, independent
+  of the creation order of the wheels (`src/diag_drift.py`,
+  `logs/v3/diag_drift.txt`). It is identical in all conditions, corrected in
+  closed loop by gyro feedback, and favours no condition. Nothing is fixed.
+  Report-only follow-up (`logs/v3/diag_drift_d21a.txt`), same case
+  (heading 0, 60 N): rigid ground without SCM +1.10 m per 30 m
+  (tau_L - tau_R = -0.024 N m); unpatched build `chrono_src` on SCM +0.33 m
+  per 30 m (tau_L - tau_R = +0.045 N m). The left drift is therefore present
+  without SCM and without the patch: it comes from the multibody / contact
+  setup, not from SCM or the kshear patch. The cause inside that setup was
+  not investigated.
+- **D21b (Houssem): heading error from the gyro bias random walk accepted.**
+  In missions the estimated heading ends 3-6 deg off the true heading
+  (seed-dependent sign; `logs/v3/diag_drift_7b_logs.txt`), which gives most
+  of the true goal error. The gyro model is NOT changed (changing it after
+  seeing results would favour the L effect). Since D19, L0 and L1 differ
+  only in forward distance. The pre-registration therefore splits the true
+  final goal error into along-track error (along the start->goal line) and
+  cross-track error (perpendicular), both secondary outcomes; along-track is
+  the pre-specified secondary outcome for the L effect.
+
 ---
 
 ## Part B — Changes to verification checks
