@@ -175,6 +175,7 @@ that the record is complete. None changes a check.
 | 2026-11-29 | 5 | Standstill update in the EKF (zero speed and yaw rate when commands and encoders are zero), identical in L0 and L1. | Without it the gyro bias is never observable. |
 | 2026-11-29 | 5 | Position process noise `q_pos`, set in a second tuning stage by a 95 % containment rule, same rule for both modes. | The position-RMSE objective cannot set a covariance. |
 | 2026-11-29 | 5 | `chi_cal` calibrated against the TRUE yaw rate of the tuning runs. | Calibration step, tuning runs only. |
+| 2026-11-29 | 6 | Held-out split of the energy-fit runs is stratified: one run per group plus two more from distinct groups (seeded). Drawbar load F is used as a model feature as a known run setting. Window soil = majority soil under the robot (true position, offline calibration only). | Not specified; a plain random draw of 6 could leave a soil without a held-out run. |
 
 ## Part E — Known limitations carried forward
 
