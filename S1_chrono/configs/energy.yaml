@@ -1,0 +1,31 @@
+# Predicted-energy model used by planner P1 (step 6): INPUT settings of
+# src/energy_model.py. The fitted model is written to models/energy_v1.json.
+# The model is fitted on SENSOR-measurable power (meas_tau * meas_w), never on
+# the true outcome energy (E_motor), and only on the energy-fit runs below.
+
+version: v1
+
+# Energy-fit runs: NEW runs, split "training", purpose "energy_fit",
+# excitation policy of gen_training.py (settings from configs/training.yaml:
+# 60 s, drawbar random 0-80 N) starting with the standstill of configs/run.yaml.
+# Seeds seed_base + index (300100-300123), in the order of the groups.
+runs:
+  seed_base: 300100
+  id_prefix: efit
+  purpose: energy_fit
+  per_group: 6
+  groups:
+    - {name: firm,  soil: firm}
+    - {name: sand,  soil: sand}
+    - {name: wet,   soil: wet}
+    - {name: field, field: train_patches}
+
+# Fixed split BY RUN: 18 fit / 6 held-out. One held-out run per group, plus
+# (n_heldout - number of groups) more runs from distinct groups, all drawn
+# with the seed below.
+split:
+  seed: 61
+  n_heldout: 6
+
+window_s: 1.0          # non-overlapping windows over the driving phase (after the standstill)
+soils: [firm, sand, wet]
