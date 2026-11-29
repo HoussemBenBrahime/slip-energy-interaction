@@ -117,6 +117,29 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - **Who decided:** Houssem.
 - **Evidence:** `verify_step6.py` output (report-only table); commit `5be175e`.
 
+### D9. Slip estimator retrained as v2 with closed-loop-style data (after step 7a) — 2026-11-29
+
+- **What failed:** step 7a check (e). In the closed-loop missions (seeds
+  400000-400002, drawbar 60 N) the lambda_hat MAE of `slip_mlp_v1` was 0.0488
+  on firm and 0.0368 on sand, i.e. 4.55x and 2.28x its step 4b in-distribution
+  test MAE (limit 1.5x).
+- **Cause:** distribution shift from the step commands of the training data
+  to the smooth commands of the mission controller (long, almost straight
+  driving; a 1 s ramp; commands that change slightly on every tick). The mean
+  estimate stayed roughly right (bias +0.004 to +0.009 on firm) but the error
+  standard deviation doubled and was not steady in time. On constant-command
+  turns the same estimator was accurate (MAE 0.002-0.007), so long steady
+  driving alone is not the cause.
+- **Decision:** retrain the slip estimator as v2 with closed-loop-style
+  training data added (pure pursuit following random waypoint routes). Same
+  network, same procedure, same checks; only the data changes. The step 7a
+  missions (seeds 400000+) are not used for training or tuning. `slip_mlp_v1`
+  is archived under `models/archive/`, not deleted. The EKF L1 parameters and
+  the energy model are then re-tuned / refitted with v2.
+- **Who decided:** Houssem.
+- **Evidence:** `logs/verify_step7a.txt` (first run) and the two diagnostics
+  reported with it. The check was NOT changed.
+
 ---
 
 ## Part B — Changes to verification checks

@@ -1,0 +1,44 @@
+# Closed-loop-style training data for the slip estimator v2 (step 4c).
+# The robot drives like in a mission: the mission controller (src/controller.py,
+# limits from configs/mission.yaml) follows random waypoint routes, replanning
+# a straight line to the current waypoint every planner.replan_period.
+# Data generation only: the controller follows the TRUE pose, no estimator.
+
+split: training
+duration_s: 60.0             # including the standstill of configs/run.yaml
+terrain_size: [30, 30]       # m, uniform-soil runs (field runs: size from field.yaml)
+workers: 24
+
+drawbar_range_N: [0.0, 80.0] # per run, constant
+
+route:
+  leg_length_m: [4.0, 15.0]  # straight legs between waypoints
+  speed_range: [0.2, 0.6]    # m/s, one speed per leg
+  edge_margin_m: 3.0         # waypoints stay at least this far from the terrain edge
+  waypoint_tol_m: 0.3        # a waypoint is reached within this distance (= mission goal tolerance)
+  patch_target_prob: 0.5     # field runs: chance that the next waypoint lies inside a patch
+
+start:                       # as in configs/training.yaml
+  uniform_box_half_m: 5.0
+  field_patch_margin_m: 0.0
+
+# Run sets. Seeds are consecutive, in the order of the groups.
+sets:
+  train:                     # used for training / validation / test splits of v2
+    purpose: mlp_train_cl
+    id_prefix: traincl
+    seed_base: 100150        # 100150-100269
+    groups:
+      - {name: firm,  soil: firm,  runs: 30}
+      - {name: sand,  soil: sand,  runs: 30}
+      - {name: wet,   soil: wet,   runs: 30}
+      - {name: field, field: train_patches, runs: 30}
+  test:                      # closed-loop-style held-out TEST set: never used for
+    purpose: mlp_test_cl     # training, validation or any choice
+    id_prefix: testcl
+    seed_base: 100270        # 100270-100293
+    groups:
+      - {name: firm,  soil: firm,  runs: 6}
+      - {name: sand,  soil: sand,  runs: 6}
+      - {name: wet,   soil: wet,   runs: 6}
+      - {name: field, field: train_patches, runs: 6}

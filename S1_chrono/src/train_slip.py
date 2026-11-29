@@ -37,6 +37,7 @@ import torch
 
 from gen_training import load_training_config, build_run_list
 from logger import SPLIT_DIRS, _git
+from sim_core import ROOT
 from slip_estimator import (MODELS_DIR, RAW_COLUMNS, INPUT_NAMES, N_BASE, SlipMLP,
                             base_features, gaussian_nll, load_estimator_config,
                             make_windows, sha256_of_list, slip_labels, window_len)
@@ -47,13 +48,28 @@ STEADY_AFTER_S = 0.5      # evaluation only: "steady" = this long after a comman
 
 # ====================================================================== data
 def run_table():
-    """All training runs: DataFrame(run_id, group, soil, field, drawbar_N)."""
+    """All runs available to the estimator: DataFrame(run_id, group, soil,
+    field, drawbar_N, source). source = "step" (the 150 step-command runs of
+    gen_training.py) or "cl" (closed-loop-style runs of gen_training_cl.py,
+    set given by data.cl_set in configs/estimator.yaml; purpose asserted)."""
+    import gen_training_cl
     rows = []
-    for run in build_run_list(load_training_config()):
+    runs = [dict(r, source="step") for r in build_run_list(load_training_config())]
+    data_cfg = load_estimator_config().get("data") or {}
+    if data_cfg.get("cl_set"):
+        cl_cfg = gen_training_cl.load_cl_config()
+        purpose = cl_cfg["sets"][data_cfg["cl_set"]]["purpose"]
+        assert purpose == "mlp_train_cl", "only the closed-loop TRAIN set may be used"
+        runs += [dict(r, source="cl") for r in
+                 gen_training_cl.build_run_list(cl_cfg, (data_cfg["cl_set"],))]
+    for run in runs:
         meta = json.load(open(TRAIN_DIR / f"{run['run_id']}.json"))
         assert meta["split"] == "training" and meta["finished_normally"]
+        if run["source"] == "cl":
+            assert meta["purpose"] == "mlp_train_cl", f"{run['run_id']}: wrong purpose"
         rows.append({"run_id": run["run_id"], "group": run["group"], "soil": run["soil"],
-                     "field": run["field"], "drawbar_N": meta["drawbar_N"]})
+                     "field": run["field"], "drawbar_N": meta["drawbar_N"],
+                     "source": run["source"]})
     return pd.DataFrame(rows)
 
 
@@ -101,12 +117,21 @@ class RunCache:
         return (X, Y, pd.concat(M, ignore_index=True)) if with_meta else (X, Y)
 
 
-def make_splits(table, scfg):
+def make_splits(table, scfg, base_split=None):
     """Run-id lists, by run. In-distribution: per group train/val/test.
-    LOSO: per held-out uniform soil, train/val on the other two soils."""
+    LOSO: per held-out uniform soil, train/val on the other two soils.
+    base_split (v2): the in-distribution lists of an earlier version are kept
+    unchanged and the per-group rule is applied to the remaining (new) runs."""
     rng = np.random.default_rng(int(scfg["seed"]))
     indist = {"train": [], "val": [], "test": []}
-    for group, g in table.groupby("group", sort=False):
+    if base_split is not None:
+        indist = {k: list(base_split["indist"][k]) for k in indist}
+        known = set(indist["train"] + indist["val"] + indist["test"])
+        assert known <= set(table.run_id), "base split contains unknown runs"
+        new_table = table[~table.run_id.isin(known)]
+    else:
+        new_table = table
+    for group, g in new_table.groupby("group", sort=False):
         ids = list(g.run_id)
         rng.shuffle(ids)
         n_tr = int(round(float(scfg["train_frac"]) * len(ids)))
@@ -228,14 +253,18 @@ def main():
     wall0 = time.time()
 
     table = run_table()
-    splits = make_splits(table, cfg["splits"])
+    base_path = (cfg.get("data") or {}).get("base_split")
+    base_split = json.load(open(ROOT / base_path)) if base_path else None
+    splits = make_splits(table, cfg["splits"], base_split)
     ind = splits["indist"]
     assert not (set(ind["train"]) & set(ind["val"])) and not (set(ind["train"]) & set(ind["test"])) \
         and not (set(ind["val"]) & set(ind["test"]))
     json.dump({"version": version, "split_seed": int(cfg["splits"]["seed"]),
+               "base_split": base_path, "n_runs_by_source": table.source.value_counts().to_dict(),
                "indist": ind, "loso": splits["loso"]},
               open(out_dir / f"split_{version}.json", "w"), indent=1)
-    print(f"runs: {len(table)} total; in-distribution train/val/test = "
+    print(f"runs: {len(table)} total ({table.source.value_counts().to_dict()}); "
+          f"in-distribution train/val/test = "
           f"{len(ind['train'])}/{len(ind['val'])}/{len(ind['test'])}", flush=True)
 
     cache = RunCache(cfg["labels"])

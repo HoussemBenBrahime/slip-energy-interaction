@@ -1,0 +1,23 @@
+# Closed-loop mission settings (step 7a on). Identical for all four conditions.
+# The standstill at the start of every run comes from configs/run.yaml.
+
+controller:                    # pure pursuit on the ESTIMATED pose
+  cruise_speed: 0.4            # m/s
+  lookahead: 0.8               # m
+  min_turn_radius: 0.8         # m  (|curvature| <= 1 / min_turn_radius)
+  wheel_accel_limit: 4.0       # rad/s^2, rate limit of each commanded wheel speed
+
+planner:
+  grid: 0.25                   # m, A* grid
+  edge_margin: 1.5             # m, cells closer than this to the field edge are not used
+  replan_period: 1.0           # s, replanning from the ESTIMATED pose
+  path_spacing: 0.1            # m, spacing of the smoothed path points
+
+goal_tolerance: 0.3            # m, on the ESTIMATED pose
+timeout_factor: 3.0            # timeout = factor x nominal time (straight distance / cruise speed)
+
+missions:
+  test_mission:
+    field: test_mission        # configs/field.yaml
+    start: [-12.0, 0.0, 0.0]   # x, y, heading (rad)
+    goal: [12.0, 0.0]          # x, y

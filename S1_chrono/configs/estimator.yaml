@@ -1,7 +1,16 @@
 # Slip estimator (step 4b): small MLP, shared by all four conditions.
 # It may use ONLY meas_* and cmd_* columns (asserted in src/slip_estimator.py).
 
-version: v1
+version: v2
+
+# Training data (v2, step 4c): the 150 step-command runs of v1
+# (configs/training.yaml) plus the 120 closed-loop-style runs of
+# configs/training_cl.yaml, set "train". The closed-loop-style TEST set
+# (set "test", purpose mlp_test_cl) is never used for training, validation or
+# any choice. v1 (step commands only) is archived in models/archive/.
+data:
+  cl_set: train                              # set of configs/training_cl.yaml added in v2
+  base_split: models/archive/split_v1.json   # v1's in-distribution split, kept unchanged
 
 # Per-sample inputs (9), built from meas_* / cmd_* columns only:
 #   w_L, w_R     side-mean measured wheel speed   (meas_w_FL+RL, meas_w_FR+RR) / 2
@@ -36,6 +45,7 @@ ridge_alphas: [1.0e-6, 1.0e-5, 1.0e-4, 1.0e-3, 1.0e-2, 1.0e-1]
 # Data splits - always by run, never by row.
 splits:
   seed: 20261129           # fixed seeded shuffle of the run ids
-  train_frac: 0.7          # per group (firm, sand, wet, field)
+  train_frac: 0.7          # per group (firm, sand, wet, field); in v2 this rule is applied
+                           # to the NEW runs only, v1's lists are taken from base_split
   val_frac: 0.1            # the rest (0.2) is test
   loso_val_frac: 0.15      # leave-one-soil-out: validation share of the two training soils
