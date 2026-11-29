@@ -1,7 +1,8 @@
-_comment: 'Written by src/tune_ekf.py - do not edit by hand. Units: sigma_odo m/s,
-  sigma_gyro rad/s, q_v m/s/sqrt(s), q_w and q_bg rad/s/sqrt(s), q_pos m/sqrt(s).
-  sigma_gyro and q_bg are fixed to the sensor values (not tuned).'
+_comment: 'Written by src/tune_ekf.py - do not edit by hand. Units: sigma_odo_v m/s,
+  sigma_odo_w and sigma_gyro rad/s, q_v m/s/sqrt(s), q_w and q_bg rad/s/sqrt(s), q_pos
+  m/sqrt(s). sigma_gyro and q_bg are fixed to the sensor values (not tuned).'
 chi_cal: 1.8930480151030615
+s_cal: 0.8461550482108529
 fixed:
   dt: 0.01
   p0_bg: 0.0035
@@ -10,60 +11,70 @@ fixed:
   sigma_gyro: 0.002443460952792061
   q_bg: 0.0001
 L0:
-  sigma_odo: 0.10807020664423019
-  q_v: 0.011125069875101489
-  q_w: 0.3184290645186466
-  q_pos: 0.12
+  sigma_odo_v: 0.09741660302009404
+  sigma_odo_w: 0.7229295747267476
+  q_v: 0.15338382843604983
+  q_w: 0.059070323876435106
+  q_pos: 0.1077
 L1:
-  sigma_odo: 0.09785326714953693
-  q_v: 0.05347684109044496
-  q_w: 0.025249376975998
-  q_pos: 0.01
+  sigma_odo_v: 0.026155592500385124
+  sigma_odo_w: 0.6892610438593171
+  q_v: 0.03482815212488593
+  q_w: 0.07296073323020007
+  q_pos: 0.008341
 tuning:
-  objective: mean over tuning runs of position RMSE / path length
-  objective_L0: 0.06777817927079526
-  objective_L1: 0.004160101564936565
+  objective: mean over tuning runs of [position RMSE / path length + heading RMSE
+    in rad] (D19)
+  objective_L0: 0.0391184991506495
+  objective_L1: 0.013923090161163465
   details:
     L0:
-      objective: 0.06777817927079526
-      objective_median_of_candidates: 0.07816239897787883
-      objective_worst_of_candidates: 0.08120914362472188
-      best_candidate_index: 53
-      containment_95_tuning: 0.8715416666666668
+      objective: 0.0391184991506495
+      objective_position_part: 0.029263417544374296
+      objective_heading_part_rad: 0.009855081606275193
+      objective_median_of_candidates: 0.04067092868377769
+      objective_worst_of_candidates: 0.127979461706414
+      best_candidate_index: 0
+      containment_95_tuning: 0.9814027777777777
       containment_by_q_pos:
-        '0.0': 0.08808333333333333
-        '0.002': 0.09716666666666668
-        '0.005': 0.11306944444444444
-        '0.01': 0.13936111111111113
-        '0.015': 0.17399999999999996
-        '0.02': 0.21844444444444444
-        '0.03': 0.2976944444444445
-        '0.05': 0.4632083333333333
-        '0.08': 0.6852777777777778
-        '0.12': 0.8715416666666668
+        '0.005': 0.23029166666666667
+        '0.008341': 0.27244444444444443
+        '0.01391': 0.38452777777777775
+        '0.02321': 0.5693194444444445
+        '0.03871': 0.7357777777777779
+        '0.06458': 0.8985416666666667
+        '0.1077': 0.9814027777777777
+        '0.1797': 1.0
+        '0.2997': 1.0
+        '0.5': 1.0
     L1:
-      objective: 0.004160101564936565
-      objective_median_of_candidates: 0.004616858001366731
-      objective_worst_of_candidates: 0.010677859141853471
-      best_candidate_index: 12
-      containment_95_tuning: 0.9976249999999999
+      objective: 0.013923090161163465
+      objective_position_part: 0.004074227441695112
+      objective_heading_part_rad: 0.009848862719468353
+      objective_median_of_candidates: 0.014825440582766882
+      objective_worst_of_candidates: 0.03196295519644356
+      best_candidate_index: 10
+      containment_95_tuning: 0.9858055555555555
       containment_by_q_pos:
-        '0.0': 0.7306527777777777
-        '0.002': 0.7883055555555555
-        '0.005': 0.9460000000000001
-        '0.01': 0.9976249999999999
-        '0.015': 1.0
-        '0.02': 1.0
-        '0.03': 1.0
-        '0.05': 1.0
-        '0.08': 1.0
-        '0.12': 1.0
-  n_candidates: 60
+        '0.005': 0.8088888888888889
+        '0.008341': 0.9858055555555555
+        '0.01391': 1.0
+        '0.02321': 1.0
+        '0.03871': 1.0
+        '0.06458': 1.0
+        '0.1077': 1.0
+        '0.1797': 1.0
+        '0.2997': 1.0
+        '0.5': 1.0
+  n_candidates: 100
   search_seed: 5
   ranges:
-    sigma_odo:
+    sigma_odo_v:
     - 0.005
     - 0.2
+    sigma_odo_w:
+    - 0.01
+    - 2.0
     q_v:
     - 0.01
     - 2.0
@@ -71,16 +82,16 @@ tuning:
     - 0.01
     - 5.0
   q_pos_grid:
-  - 0.0
-  - 0.002
   - 0.005
-  - 0.01
-  - 0.015
-  - 0.02
-  - 0.03
-  - 0.05
-  - 0.08
-  - 0.12
+  - 0.008341
+  - 0.01391
+  - 0.02321
+  - 0.03871
+  - 0.06458
+  - 0.1077
+  - 0.1797
+  - 0.2997
+  - 0.5
   q_pos_target: 0.95
   tuning_run_ids:
   - ekftune2_firm_00
@@ -106,4 +117,4 @@ tuning:
   modes_tuned_in_last_run:
   - L0
   - L1
-  git_commit: 42b570d46692d983c1d98c70364d484a328d8706
+  git_commit: 83e19cdcf965724883041507fa02ea2da644e692

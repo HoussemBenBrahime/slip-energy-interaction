@@ -31,12 +31,14 @@ fixed:
   sigma_lambda_default: 0.1     # L1 only: slip std assumed before the estimator window is full
 
 # Stage 1: random search, SAME candidates, ranges and budget for L0 and L1.
-# Objective = mean over tuning runs of (position RMSE / path length).
+# Objective (D19) = mean over tuning runs of
+# [position RMSE / path length + heading RMSE in rad]; no extra weight.
 search:
-  n_candidates: 60
+  n_candidates: 100             # D19 (was 60)
   seed: 5
   ranges:                       # log-uniform [low, high]
-    sigma_odo:  [0.005, 0.2]    # m/s, side-speed noise (L0: total, L1: base encoder part)
+    sigma_odo_v: [0.005, 0.2]   # m/s, base noise of the odometry forward speed (range of the old sigma_odo)
+    sigma_odo_w: [0.01, 2.0]    # rad/s, base noise of the odometry (encoder) yaw rate (D19)
     q_v:        [0.01, 2.0]     # m/s / sqrt(s), random walk of v
     q_w:        [0.01, 5.0]     # rad/s / sqrt(s), random walk of omega
 
@@ -44,6 +46,10 @@ search:
 # not change the position estimate, only its covariance. Same rule for L0 and
 # L1: the smallest grid value whose 95 % ellipse contains the true position in
 # at least `target` of the tuning-run samples (the largest value if none does).
+# s_cal (D18): effective wheel-radius scale of L0, calibrated by tune_ekf.py on the
+# same tuning runs (one constant, pooled soils); nothing to set here.
 q_pos:
-  grid: [0.0, 0.002, 0.005, 0.01, 0.015, 0.02, 0.03, 0.05, 0.08, 0.12]   # m / sqrt(s)
+  range: [0.005, 0.5]   # m / sqrt(s); D18: range extended (L0 hit the old upper limit 0.12).
+  n_grid: 10            # same budget as before: 10 values, log-spaced over the range
+                        # (old grid: 0, 0.002, 0.005, 0.01, 0.015, 0.02, 0.03, 0.05, 0.08, 0.12)
   target: 0.95

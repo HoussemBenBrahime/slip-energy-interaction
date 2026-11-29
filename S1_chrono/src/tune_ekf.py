@@ -17,9 +17,15 @@ Method (identical for L0 and L1)
 --------------------------------
 chi_cal : one constant, least squares over all tuning runs (pooled soils) of
           the no-slip encoder yaw rate against the true yaw rate.
-Stage 1 : random search, the same 60 candidates from the same ranges for both
-          modes; objective = mean over tuning runs of position RMSE / path length.
-Stage 2 : q_pos from a fixed grid by the 95 % ellipse containment rule
+s_cal   : one constant (D18, used by L0 only), least squares over all tuning
+          runs (pooled soils) of the true forward speed against the no-slip
+          encoder forward speed: effective wheel-radius scale.
+Stage 1 : random search, the same candidates (configs/ekf_tuning.yaml: number,
+          seed, ranges) for both modes; objective (D19) = mean over tuning runs
+          of [position RMSE / path length + heading RMSE in rad]. A heading
+          error of theta rad makes the position drift theta m per m travelled,
+          so both terms are on the same scale; no extra weight.
+Stage 2 : q_pos from a fixed log-spaced grid by the 95 % ellipse containment rule
           (see configs/ekf_tuning.yaml).
 """
 
@@ -106,7 +112,7 @@ def load_tuning_runs(tcfg):
         xt, yt = df.true_x.to_numpy(), df.true_y.to_numpy()
         runs.append({"run_id": run["run_id"], "group": run["group"], "df": df,
                      "start": tuple(meta["start_pose"]), "lam": lam, "var": var,
-                     "xt": xt, "yt": yt,
+                     "xt": xt, "yt": yt, "yaw": df.true_yaw.to_numpy(),
                      "path": float(np.sum(np.hypot(np.diff(xt), np.diff(yt))))})
     return runs
 
@@ -130,6 +136,20 @@ def calibrate_chi(runs, r, track):
     return num / den
 
 
+def calibrate_s(runs, r):
+    """s_cal = argmin sum (v_true - s * v_enc)^2 over all tuning runs,
+    v_enc = no-slip encoder forward speed r * mean(w), v_true = TRUE forward
+    speed of the chassis (body frame). Calibration step, tuning runs only."""
+    num = den = 0.0
+    for run in runs:
+        df = run["df"]
+        v_enc = r * 0.25 * (df.meas_w_FL + df.meas_w_RL + df.meas_w_FR + df.meas_w_RR).to_numpy()
+        v_true = df.true_vx.to_numpy()
+        num += float(np.sum(v_enc * v_true))
+        den += float(np.sum(v_enc * v_enc))
+    return num / den
+
+
 _RUNS = None        # tuning runs, loaded once per worker process
 
 
@@ -142,14 +162,18 @@ def evaluate(args):
     """Objective and containment of one (mode, params) on the tuning runs."""
     mode, params, r, track = args
     ekf = EKF(mode, params, track, r)
-    obj, cont = [], []
+    obj, cont, pos, head = [], [], [], []
     for run in _RUNS:
         states, Pxy = ekf.run_offline(run["df"], run["start"], run["lam"], run["var"])
         rmse = float(np.sqrt(np.mean((states[:, 0] - run["xt"]) ** 2
                                      + (states[:, 1] - run["yt"]) ** 2)))
-        obj.append(rmse / run["path"])
+        dth = (states[:, 2] - run["yaw"] + np.pi) % (2.0 * np.pi) - np.pi
+        hrmse = float(np.sqrt(np.mean(dth ** 2)))                 # rad
+        pos.append(rmse / run["path"])
+        head.append(hrmse)
+        obj.append(rmse / run["path"] + hrmse)
         cont.append(containment_95(states, Pxy, run["xt"], run["yt"]))
-    return float(np.mean(obj)), float(np.mean(cont))
+    return float(np.mean(obj)), float(np.mean(cont)), float(np.mean(pos)), float(np.mean(head))
 
 
 def main():
@@ -172,11 +196,14 @@ def main():
     runs = _RUNS
     chi_cal = calibrate_chi(runs, r, track)
     print(f"tuning runs: {len(runs)} ({', '.join(x['run_id'] for x in runs)})")
-    print(f"chi_cal (pooled soils) = {chi_cal:.4f}", flush=True)
+    s_cal = calibrate_s(runs, r)
+    print(f"chi_cal (pooled soils) = {chi_cal:.4f}")
+    print(f"s_cal (pooled soils, L0 only) = {s_cal:.4f}", flush=True)
     kept = [m for m in MODES if m not in args.modes]
     old = yaml.safe_load(open(CONFIG_DIR / "ekf.yaml")) if kept else None
     if kept:
         assert abs(float(old["chi_cal"]) - chi_cal) < 1e-9, "chi_cal changed: tuning runs differ"
+        assert abs(float(old["s_cal"]) - s_cal) < 1e-9, "s_cal changed: tuning runs differ"
         assert old["tuning"]["tuning_run_ids"] == [x["run_id"] for x in runs]
         print(f"modes tuned now: {args.modes} (slip estimator {load_estimator_version()}); "
               f"kept unchanged from configs/ekf.yaml: {kept}", flush=True)
@@ -202,9 +229,11 @@ def main():
         cands.append(c)
 
     def full(c, q_pos):
-        return {**c, "q_pos": float(q_pos), **fixed, "chi_cal": chi_cal}
+        return {**c, "q_pos": float(q_pos), **fixed, "chi_cal": chi_cal, "s_cal": s_cal}
 
-    grid = [float(v) for v in tcfg["q_pos"]["grid"]]
+    q_lo, q_hi = (float(v) for v in tcfg["q_pos"]["range"])
+    grid = [float(f"{v:.4g}") for v in np.geomspace(q_lo, q_hi, int(tcfg["q_pos"]["n_grid"]))]
+    print(f"q_pos grid ({len(grid)} values, log-spaced in [{q_lo:g}, {q_hi:g}]): {grid}", flush=True)
     target = float(tcfg["q_pos"]["target"])
     result = {}
     with mp.get_context("spawn").Pool(args.workers, initializer=_init_worker,
@@ -217,38 +246,42 @@ def main():
         for mode in args.modes:
             # stage 1: same candidates for both modes (q_pos does not change the objective)
             res = pool.map(evaluate, [(mode, full(c, 0.0), r, track) for c in cands])
-            objs = np.array([o for o, _ in res])
+            objs = np.array([x[0] for x in res])
             best = int(np.argmin(objs))
             # stage 2: q_pos by the containment rule
             res2 = pool.map(evaluate, [(mode, full(cands[best], q), r, track) for q in grid])
-            conts = [c for _, c in res2]
+            conts = [x[1] for x in res2]
             ok = [i for i, c in enumerate(conts) if c >= target]
             iq = ok[0] if ok else len(grid) - 1
             result[mode] = {
                 "params": {**cands[best], "q_pos": grid[iq]},
                 "objective": float(objs[best]),
+                "objective_position_part": float(res[best][2]),
+                "objective_heading_part_rad": float(res[best][3]),
                 "objective_median_of_candidates": float(np.median(objs)),
                 "objective_worst_of_candidates": float(np.max(objs)),
                 "best_candidate_index": best,
                 "containment_95_tuning": float(conts[iq]),
                 "containment_by_q_pos": {str(q): float(c) for q, c in zip(grid, conts)},
             }
-            print(f"{mode}: best candidate #{best}: objective (mean RMSE / path) = "
-                  f"{objs[best]:.5f} (median of {len(cands)}: {np.median(objs):.5f}); q_pos = {grid[iq]} "
+            print(f"{mode}: best candidate #{best}: objective (mean of position RMSE / path + "
+                  f"heading RMSE in rad) = {objs[best]:.5f} = {res[best][2]:.5f} + {res[best][3]:.5f} "
+                  f"(median of {len(cands)}: {np.median(objs):.5f}); q_pos = {grid[iq]} "
                   f"-> containment on tuning runs {conts[iq]:.3f}", flush=True)
             print("    " + ", ".join(f"{k} = {v:.5g}" for k, v in result[mode]["params"].items()))
 
     out = {
         "_comment": "Written by src/tune_ekf.py - do not edit by hand. "
-                    "Units: sigma_odo m/s, sigma_gyro rad/s, q_v m/s/sqrt(s), "
+                    "Units: sigma_odo_v m/s, sigma_odo_w and sigma_gyro rad/s, q_v m/s/sqrt(s), "
                     "q_w and q_bg rad/s/sqrt(s), q_pos m/sqrt(s). "
                     "sigma_gyro and q_bg are fixed to the sensor values (not tuned).",
         "chi_cal": float(chi_cal),
+        "s_cal": float(s_cal),
         "fixed": fixed,
         "L0": result["L0"]["params"],
         "L1": result["L1"]["params"],
         "tuning": {
-            "objective": "mean over tuning runs of position RMSE / path length",
+            "objective": "mean over tuning runs of [position RMSE / path length + heading RMSE in rad] (D19)",
             "objective_L0": result["L0"]["objective"],
             "objective_L1": result["L1"]["objective"],
             "details": {m: {k: v for k, v in result[m].items() if k != "params"} for m in MODES},
@@ -271,7 +304,7 @@ def main():
     }
     with open(CONFIG_DIR / "ekf.yaml", "w") as f:
         yaml.safe_dump(out, f, sort_keys=False)
-    print(f"SUMMARY: wrote configs/ekf.yaml | chi_cal {chi_cal:.4f} | objective L0 "
+    print(f"SUMMARY: wrote configs/ekf.yaml | chi_cal {chi_cal:.4f} | s_cal {s_cal:.4f} | objective L0 "
           f"{result['L0']['objective']:.5f}, L1 {result['L1']['objective']:.5f} | "
           f"{time.time() - wall0:.0f} s")
     return 0

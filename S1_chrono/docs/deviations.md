@@ -321,6 +321,63 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   (new option `--train-dir`; all 8 checks pass there, medians 0.0718 /
   0.1464 / 0.2685 as recorded in step 4a).
 
+### D18. L0 strengthened: calibrated effective wheel radius; q_pos range extended — decided BEFORE pre-registration — 2026-11-29
+
+- **Why (Houssem):** on the patched physics L0 was much weaker than L1
+  (step 5, v3: position RMSE 13.3 % of path against 0.64 %). Real robots
+  calibrate their odometry, so a no-slip baseline without any calibration of
+  the forward speed would be a straw man.
+- **What:** L0 gets an effective wheel-radius scale `s_cal` (ONE constant,
+  pooled soils), calibrated on the same 12 `ekf_tuning_v2` runs like
+  `chi_cal`: L0 `v_side = s_cal * w_side * r`. L1 is unchanged (it uses
+  lambda_hat). The `q_pos` search range is extended to [0.005, 0.5] for BOTH
+  modes (L0 hit the old upper limit 0.12), same method and budget. Both
+  modes are re-tuned; `verify_step5.py` and `verify_step7a.py` are re-run
+  with no check changed.
+- **Note (Houssem):** chi_cal is 1.893 on the tuning runs against about 1.62
+  at 0 N in step 2, because the tuning runs carry 0-80 N drawbar load.
+- **Implementation (choices of the assistant, Part D):** `s_cal` = least
+  squares of the TRUE forward chassis speed against the no-slip encoder
+  forward speed, `s = sum(v_enc * v_true) / sum(v_enc^2)`, all rows of the 12
+  runs. The L0 yaw-rate odometry stays `r * (wR - wL) / (chi_cal * track)`,
+  i.e. the effective track is `s_cal * chi_cal * track`, so that `s_cal` does
+  not undo the chi calibration. `q_pos` grid: 10 log-spaced values over the
+  range (the old grid also had 10 values).
+- **Result of D18 alone:** `verify_step5.py` check (e') FAILED for L0 (mean
+  |final heading error| 3.28 deg, limit 3; one wet run at 3.32 x the EKF
+  heading std). Not accepted (D19). Evidence: `logs/v3/tune_ekf_d18.txt`,
+  `logs/v3/verify_step5_d18.txt`, `logs/v3/verify_step7a_d18.txt`.
+
+### D19. Separate odometry noises and heading-aware tuning objective, both modes — 2026-11-29
+
+- **Why (Houssem):** the (e') failure after D18 is NOT accepted: a baseline
+  with degraded heading would favour L1.
+- **Rule (Houssem):** a fix after seeing a result is allowed only if it makes
+  the comparison harder for the hypothesis (strengthens L0) and is applied
+  identically to both modes.
+- **What (applies to BOTH L0 and L1):**
+  1. Separate odometry noise parameters `sigma_odo_v` (forward speed) and
+     `sigma_odo_w` (yaw rate from the encoders) replace the shared
+     `sigma_odo`.
+  2. Tuning objective = mean over tuning runs of [position RMSE / path
+     length + heading RMSE in radians]. A heading error of theta rad makes
+     the position drift theta m per m travelled, so both terms are on the
+     same scale; no extra weight.
+  3. Budget: 100 random candidates for each mode (was 60), same ranges for
+     both modes, same seed of the candidate generator. `sigma_odo_w` range
+     [0.01, 2.0] rad/s, log-uniform. `q_pos` by the same containment rule,
+     grid [0.005, 0.5].
+  `s_cal` (forward speed only, least-squares formula of D18) and `chi_cal`
+  are kept as implemented.
+- **Implementation (choices of the assistant, Part D):** odometry noise
+  covariance of z = [v, omega_odo]: L0 `diag(sigma_odo_v^2, sigma_odo_w^2)`;
+  L1 the same diagonal plus the slip variance of each side propagated through
+  J (as before). `sigma_odo_v` keeps the range of the old `sigma_odo`
+  ([0.005, 0.2] m/s). Heading RMSE = RMS over all rows of a run of the wrapped
+  difference between the estimated and the TRUE yaw.
+- **Evidence:** `logs/v3/tune_ekf_d19.txt`, `logs/v3/verify_step5_d19.txt`,
+  `logs/v3/verify_step7a_d19.txt`.
+
 ---
 
 ## Part B — Changes to verification checks
@@ -474,6 +531,8 @@ that the record is complete. None changes a check.
 | 2026-11-29 | 5 | `chi_cal` calibrated against the TRUE yaw rate of the tuning runs. | Calibration step, tuning runs only. |
 | 2026-11-29 | 6 | Held-out split of the energy-fit runs is stratified: one run per group plus two more from distinct groups (seeded). Drawbar load F is used as a model feature as a known run setting. Window soil = majority soil under the robot (true position, offline calibration only). | Not specified; a plain random draw of 6 could leave a soil without a held-out run. |
 | 2026-11-29 | 4b, 6 (v3) | D15 edge rule: applied to training / validation labels and energy FIT windows only; a fit window with any edge row is dropped whole; evaluation data are not filtered. `verify_step4a.py` got `--train-dir` / `--figure` to produce the unpatched 4a output for D16. | D15 says "training labels"; evaluation should see all rows. No saved unpatched 4a output existed. |
+| 2026-11-29 | 5 (D18) | `s_cal` formula (least squares of true forward speed on encoder forward speed, all rows); L0 effective track = `s_cal * chi_cal * track` so the calibrated yaw rate is unchanged; `q_pos` grid = 10 log-spaced values in [0.005, 0.5]. | D18 gives the model `v_side = s_cal * w_side * r` and the range, not these details. |
+| 2026-11-29 | 5 (D19) | Odometry noise covariance: `diag(sigma_odo_v^2, sigma_odo_w^2)` (L1: plus the propagated slip variance); `sigma_odo_v` range = old `sigma_odo` range; heading RMSE over all rows against the true yaw. `verify_step5.py` prints heading RMSE and `sigma_odo_w` (report only). | D19 names the two parameters and the objective, not the covariance form. |
 
 ## Part E — Known limitations carried forward
 

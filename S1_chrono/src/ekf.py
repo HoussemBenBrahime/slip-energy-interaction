@@ -2,16 +2,25 @@
 
 ONE class for both modes; they differ only in how the wheel odometry is formed:
 
-    L0  v_side = w_side * r                    (assumes no slip)
-        omega_odo = (vR - vL) / (chi_cal * track)   (one calibrated constant)
-        fixed side-speed noise sigma_odo
+    L0  v_side = s_cal * w_side * r            (assumes no slip; s_cal = ONE
+                                                calibrated effective wheel-radius
+                                                scale, pooled soils, D18)
+        omega_odo = r * (wR - wL) / (chi_cal * track)   (one calibrated constant;
+                                                = (vR - vL) / (s_cal * chi_cal * track),
+                                                so s_cal does not change the
+                                                chi-calibrated yaw rate)
+        odometry noise R = diag(sigma_odo_v^2, sigma_odo_w^2)
     L1  v_side = (1 - lambda_hat_side) * w_side * r
         omega_odo = (vR - vL) / track           (nominal track: the slip labels
                                                  are defined with it)
-        side-speed variance = (w_side * r)^2 * sigma2_side + sigma_odo^2
+        odometry noise R = J diag((w_side * r)^2 * sigma2_side) J^T
+                           + diag(sigma_odo_v^2, sigma_odo_w^2),
+        J = [[1/2, 1/2], [-1/T, 1/T]] (slip variance of each side propagated
+        to (v, omega_odo))
 
-In both modes v = (vL + vR) / 2 and the side noise is propagated to
-(v, omega_odo) with the Jacobian J = [[1/2, 1/2], [-1/T, 1/T]].
+In both modes v = (vL + vR) / 2. The base odometry noise has two parameters
+(D19, both modes): sigma_odo_v [m/s] on the forward speed and sigma_odo_w
+[rad/s] on the encoder yaw rate.
 
 State  [x, y, theta, v, omega, b_g]   (b_g = gyro bias), 100 Hz.
 predict      unicycle model; v, omega, b_g are random walks; x, y get a small
@@ -42,7 +51,7 @@ SENSOR_KEYS = ("meas_w_FL", "meas_w_RL", "meas_w_FR", "meas_w_RR", "meas_gyro_z"
 assert all(k.startswith(("meas_", "cmd_")) and not k.startswith("true_") for k in SENSOR_KEYS)
 
 MODES = ("L0", "L1")
-TUNED_KEYS = ("sigma_odo", "q_v", "q_w", "q_pos")
+TUNED_KEYS = ("sigma_odo_v", "sigma_odo_w", "q_v", "q_w", "q_pos")
 # sigma_gyro (noise density * sqrt(rate)) and q_bg (bias random walk) are FIXED
 # to the sensor values of configs/sensors.yaml in both modes - design decisions
 # after the step 5 diagnosis; they are not tuned.
@@ -58,15 +67,17 @@ def load_ekf_params(mode: str, path: Path | None = None) -> dict:
     params = {k: float(v) for k, v in cfg[mode].items()}
     params.update({k: float(v) for k, v in cfg["fixed"].items()})
     params["chi_cal"] = float(cfg["chi_cal"])
+    params["s_cal"] = float(cfg["s_cal"])
     return params
 
 
 class EKF:
     """EKF(mode, params, track, r), mode in {"L0", "L1"}.
 
-    params: sigma_odo [m/s], sigma_gyro [rad/s], q_v [m/s/sqrt(s)],
+    params: sigma_odo_v [m/s], sigma_odo_w [rad/s], sigma_gyro [rad/s], q_v [m/s/sqrt(s)],
             q_w [rad/s/sqrt(s)], q_bg [rad/s/sqrt(s)], q_pos [m/sqrt(s)],
-            p0_bg [rad/s], sigma_zupt, sigma_lambda_default, dt [s], chi_cal.
+            p0_bg [rad/s], sigma_zupt, sigma_lambda_default, dt [s], chi_cal,
+            s_cal (L0 only).
     """
 
     def __init__(self, mode: str, params: dict, track: float, r: float):
@@ -79,9 +90,11 @@ class EKF:
         self.r = float(r)
         self.dt = self.p["dt"]
         # effective track of the odometry yaw rate
-        self.track_odo = self.chi_cal * self.track if mode == "L0" else self.track
+        # L0 only (D18): effective wheel-radius scale of the side speeds
+        self.s_cal = float(params["s_cal"]) if mode == "L0" else 1.0
+        self.track_odo = self.s_cal * self.chi_cal * self.track if mode == "L0" else self.track
         self._J = np.array([[0.5, 0.5], [-1.0 / self.track_odo, 1.0 / self.track_odo]])
-        self._var_odo = self.p["sigma_odo"] ** 2
+        self._R_odo = np.diag([self.p["sigma_odo_v"] ** 2, self.p["sigma_odo_w"] ** 2])
         self._var_gyro = self.p["sigma_gyro"] ** 2
         self._R_zupt = np.eye(2) * self.p["sigma_zupt"] ** 2
         self._var_lam_default = self.p["sigma_lambda_default"] ** 2
@@ -147,8 +160,8 @@ class EKF:
             return
         r = self.r
         if self.mode == "L0":
-            v_l, v_r = w_left * r, w_right * r
-            var_l = var_r = self._var_odo
+            v_l, v_r = self.s_cal * w_left * r, self.s_cal * w_right * r
+            R = self._R_odo
         else:
             if lambda_hat is None or lambda_hat[0] != lambda_hat[0]:     # no estimate yet (NaN)
                 lam_l = lam_r = 0.0
@@ -157,10 +170,9 @@ class EKF:
                 lam_l, lam_r = lambda_hat
                 s2_l, s2_r = sigma2
             v_l, v_r = (1.0 - lam_l) * w_left * r, (1.0 - lam_r) * w_right * r
-            var_l = (w_left * r) ** 2 * s2_l + self._var_odo
-            var_r = (w_right * r) ** 2 * s2_r + self._var_odo
-        J = self._J
-        R = (J * np.array([var_l, var_r])) @ J.T                  # J diag(var) J^T
+            J = self._J
+            R = (J * np.array([(w_left * r) ** 2 * s2_l, (w_right * r) ** 2 * s2_r])) @ J.T \
+                + self._R_odo                                     # J diag(var) J^T + base
         self._update_v_omega(0.5 * (v_l + v_r), (v_r - v_l) / self.track_odo, R)
 
     # ------------------------------------------------------------ one tick

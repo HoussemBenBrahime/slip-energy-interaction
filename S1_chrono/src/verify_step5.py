@@ -98,6 +98,8 @@ def replay_run(args):
     def summarise(xe, ye, th_end, Pxy=None, states=None, th_var=float("nan")):
         err = np.hypot(xe - xt, ye - yt)
         res = {"final": float(err[-1]), "rmse": float(np.sqrt(np.mean(err ** 2))),
+               "heading_rmse_deg": (math.degrees(float(np.sqrt(np.mean(wrap(states[:, 2] - yaw_t) ** 2))))
+                                    if states is not None else float("nan")),
                "heading_deg": math.degrees(wrap(th_end - yaw_t[-1])),
                "heading_std_deg": math.degrees(math.sqrt(th_var)) if th_var == th_var else float("nan"),
                "contain": float("nan"), "xe": xe, "ye": ye}
@@ -244,7 +246,7 @@ def main():
     print(f"EKF PARAMETERS (configs/ekf.yaml, tuned on the {len(ekf_cfg['tuning']['tuning_run_ids'])} "
           f"'{ekf_cfg['tuning']['tuning_purpose']}' runs; sigma_gyro and q_bg fixed to the sensor values)")
     print(f"superseded tuning runs: {ekf_cfg['tuning']['superseded_tuning_runs']}")
-    print(f"chi_cal = {ekf_cfg['chi_cal']:.4f}   fixed: " + ", ".join(
+    print(f"chi_cal = {ekf_cfg['chi_cal']:.4f}   s_cal (L0 only, D18) = {ekf_cfg['s_cal']:.4f}   fixed: " + ", ".join(
         f"{k} = {v:g}" for k, v in ekf_cfg["fixed"].items()))
     for m in MODES:
         print(f"{m}: " + ", ".join(f"{k} = {v:.5g}" for k, v in ekf_cfg[m].items())
@@ -349,6 +351,15 @@ def main():
     print(f"     REPORT ONLY (original check e, the 36 runs with 0.5 s standstill): max |final "
           f"heading error| L0 {summary[('all', 'L0')]['max_head']:.2f} deg, "
           f"L1 {summary[('all', 'L1')]['max_head']:.2f} deg; runs at or above 5 deg: {over}")
+    # D19, report only: heading RMSE over the whole run, and the tuned sigma_odo_w
+    print("     REPORT ONLY (D19): heading RMSE over the whole run [deg], mean over runs: " + "; ".join(
+        f"{g} " + ", ".join(
+            f"{m} {np.mean([x['variants'][m]['heading_rmse_deg'] for x in results if g == 'all' or x['group'] == g]):.2f}"
+            for m in MODES) for g in ["all"] + GROUPS)
+          + f" | 8 heading runs: " + ", ".join(
+            f"{m} {np.mean([x['variants'][m]['heading_rmse_deg'] for x in hresults]):.2f}" for m in MODES))
+    print("     REPORT ONLY (D19): tuned sigma_odo_w [rad/s]: " + ", ".join(
+        f"{m} {ekf_cfg[m]['sigma_odo_w']:.5g}" for m in MODES))
 
     # (f) online == offline
     out, _ = p_online.communicate()
