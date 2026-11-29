@@ -1,7 +1,7 @@
 _comment: 'Written by src/tune_ekf.py - do not edit by hand. Units: sigma_odo m/s,
   sigma_gyro rad/s, q_v m/s/sqrt(s), q_w and q_bg rad/s/sqrt(s), q_pos m/sqrt(s).
   sigma_gyro and q_bg are fixed to the sensor values (not tuned).'
-chi_cal: 1.616130613453549
+chi_cal: 1.8930480151030615
 fixed:
   dt: 0.01
   p0_bg: 0.0035
@@ -13,46 +13,46 @@ L0:
   sigma_odo: 0.10807020664423019
   q_v: 0.011125069875101489
   q_w: 0.3184290645186466
-  q_pos: 0.08
+  q_pos: 0.12
 L1:
-  sigma_odo: 0.10420033740074919
-  q_v: 0.023006936662162306
-  q_w: 0.1239792808500399
-  q_pos: 0.015
+  sigma_odo: 0.09785326714953693
+  q_v: 0.05347684109044496
+  q_w: 0.025249376975998
+  q_pos: 0.01
 tuning:
   objective: mean over tuning runs of position RMSE / path length
-  objective_L0: 0.027644109255315474
-  objective_L1: 0.006417178224626039
+  objective_L0: 0.06777817927079526
+  objective_L1: 0.004160101564936565
   details:
     L0:
-      objective: 0.027644109255315474
-      objective_median_of_candidates: 0.0364133045607061
-      objective_worst_of_candidates: 0.03872475737252732
+      objective: 0.06777817927079526
+      objective_median_of_candidates: 0.07816239897787883
+      objective_worst_of_candidates: 0.08120914362472188
       best_candidate_index: 53
-      containment_95_tuning: 0.9539166666666666
+      containment_95_tuning: 0.8715416666666668
       containment_by_q_pos:
-        '0.0': 0.11998611111111113
-        '0.002': 0.1289583333333333
-        '0.005': 0.16904166666666665
-        '0.01': 0.2529166666666667
-        '0.015': 0.3480833333333333
-        '0.02': 0.4788333333333333
-        '0.03': 0.6535138888888888
-        '0.05': 0.8539444444444445
-        '0.08': 0.9539166666666666
-        '0.12': 0.9801805555555555
+        '0.0': 0.08808333333333333
+        '0.002': 0.09716666666666668
+        '0.005': 0.11306944444444444
+        '0.01': 0.13936111111111113
+        '0.015': 0.17399999999999996
+        '0.02': 0.21844444444444444
+        '0.03': 0.2976944444444445
+        '0.05': 0.4632083333333333
+        '0.08': 0.6852777777777778
+        '0.12': 0.8715416666666668
     L1:
-      objective: 0.006417178224626039
-      objective_median_of_candidates: 0.007679305005569066
-      objective_worst_of_candidates: 0.01382470088457381
-      best_candidate_index: 32
-      containment_95_tuning: 0.9890555555555555
+      objective: 0.004160101564936565
+      objective_median_of_candidates: 0.004616858001366731
+      objective_worst_of_candidates: 0.010677859141853471
+      best_candidate_index: 12
+      containment_95_tuning: 0.9976249999999999
       containment_by_q_pos:
-        '0.0': 0.3835555555555555
-        '0.002': 0.39963888888888893
-        '0.005': 0.5196666666666666
-        '0.01': 0.8236249999999999
-        '0.015': 0.9890555555555555
+        '0.0': 0.7306527777777777
+        '0.002': 0.7883055555555555
+        '0.005': 0.9460000000000001
+        '0.01': 0.9976249999999999
+        '0.015': 1.0
         '0.02': 1.0
         '0.03': 1.0
         '0.05': 1.0
@@ -99,5 +99,11 @@ tuning:
   tuning_standstill_s: 5.0
   superseded_tuning_runs: 'ekftune_* (seeds 300000-300011, purpose ekf_tuning, 0.5
     s standstill): kept on disk, not used'
-  slip_estimator_version: v1
-  git_commit: 1017a36e8536bdedd378df5d6510e0aed3350fdc
+  slip_estimator_version: v3
+  slip_estimator_version_at_tuning:
+    L0: v3
+    L1: v3
+  modes_tuned_in_last_run:
+  - L0
+  - L1
+  git_commit: 42b570d46692d983c1d98c70364d484a328d8706
