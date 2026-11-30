@@ -102,29 +102,30 @@ Status `success` means that the ESTIMATED position reached the goal (pre-registr
 Titles from `docs/deviations.md` (full text, reasons and evidence there). All of D1-D22 were decided
 before the freeze.
 
-- **D1.** Every run tows a drawbar load (after step 2) — 2026-11-29
-- **D2.** Seed ranges and clean-tree rule (before step 4a) — 2026-11-29
-- **D3.** Level 3 scope restricted to trained soils (after step 4b) — 2026-11-29
-- **D4.** 5 s standstill at the start of every run (after step 5 diagnosis) — 2026-11-29
-- **D5.** sigma_gyro fixed to the sensor value (after step 5 diagnosis) — 2026-11-29
-- **D6.** q_bg fixed to the sensor value (after the revised check e' failed) — 2026-11-29
-- **D7.** Unicycle kinematic floor accepted (after step 5 diagnosis) — 2026-11-29
-- **D8.** P1 cost definition and imperfect prior map (after step 6) — 2026-11-29
-- **D9.** Slip estimator retrained as v2 with closed-loop-style data (after step 7a) — 2026-11-29
-- **D10.** Step 4c check (j) failed on firm — accepted — 2026-11-29 (also F2)
-- **D11.** Step 4c check (c) LOSO failed on firm — accepted — 2026-11-29 (also F3)
-- **D12.** SCM shear-displacement flaw: patch Chrono SCM and re-run the pipeline — 2026-11-29
-- **D13.** SCM patch v2 (per-wheel-pass shear reset) adopted; v1 rejected — 2026-11-29
-- **D14.** Re-run of the pipeline on the patched simulator (v3): decisions taken BEFORE running — 2026-11-29
-- **D15.** Step 4a check (b) failed on the v3 data — accepted; edge rows excluded from all training — 2026-11-29
-- **D16.** Step 4b checks (i), (j): limits scaled by the median-slip ratio — decided BEFORE training v3 — 2026-11-29
-- **D17.** Step 4b check (d) (calibration) failed for v3 — accepted — 2026-11-29 (also F6)
-- **D18.** L0 strengthened: calibrated effective wheel radius; q_pos range extended — decided BEFORE pre-registration — 2026-11-29
-- **D19.** Separate odometry noises and heading-aware tuning objective, both modes — 2026-11-29
-- **D20.** Robot footprint in P1's cost map — 2026-11-29
-- **D21.** Lateral drift diagnostic (step 7c, part 1) — 2026-11-29
-- **D22.** Primary outcome and analysis of I changed before the freeze — 2026-11-29
-- **D23.** Not used: the pre-registered analysis ran unchanged — 2026-11-30
+- **D1.** Every run tows a drawbar load (after step 2)
+- **D2.** Seed ranges and clean-tree rule (before step 4a)
+- **D3.** Level 3 scope restricted to trained soils (after step 4b)
+- **D4.** 5 s standstill at the start of every run (after step 5 diagnosis)
+- **D5.** sigma_gyro fixed to the sensor value (after step 5 diagnosis)
+- **D6.** q_bg fixed to the sensor value (after the revised check e' failed)
+- **D7.** Unicycle kinematic floor accepted (after step 5 diagnosis)
+- **D8.** P1 cost definition and imperfect prior map (after step 6)
+- **D9.** Slip estimator retrained as v2 with closed-loop-style data (after step 7a)
+- **D10.** Step 4c check (j) failed on firm — accepted (also F2)
+- **D11.** Step 4c check (c) LOSO failed on firm — accepted (also F3)
+- **D12.** SCM shear-displacement flaw: patch Chrono SCM and re-run the pipeline
+- **D13.** SCM patch v2 (per-wheel-pass shear reset) adopted; v1 rejected
+- **D14.** Re-run of the pipeline on the patched simulator (v3): decisions taken BEFORE running
+- **D15.** Step 4a check (b) failed on the v3 data — accepted; edge rows excluded from all training
+- **D16.** Step 4b checks (i), (j): limits scaled by the median-slip ratio — decided BEFORE training v3
+- **D17.** Step 4b check (d) (calibration) failed for v3 — accepted (also F6)
+- **D18.** L0 strengthened: calibrated effective wheel radius; q_pos range extended — decided BEFORE pre-registration
+- **D19.** Separate odometry noises and heading-aware tuning objective, both modes
+- **D20.** Robot footprint in P1's cost map
+- **D21.** Lateral drift diagnostic (step 7c, part 1)
+- **D22.** Primary outcome and analysis of I changed before the freeze
+- **D23.** Not used: the pre-registered analysis ran unchanged
+- **D24.** Soil parameters verified; `configs/soils.yaml` kept unchanged (after the results)
 
 ## 6. Provenance
 

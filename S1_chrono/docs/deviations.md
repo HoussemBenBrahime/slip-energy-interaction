@@ -1,6 +1,6 @@
 # Deviations log — paper S1
 
-A dated record of every change to the design or to a verification check after
+An ordered record of every change to the design or to a verification check after
 it was first specified, and of every failed check that was accepted.
 Each entry gives: **what** changed, **why**, **who decided**, and the **evidence**
 (script output, commit). Nothing here changes a result after the fact; entries
@@ -14,7 +14,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 
 ## Part A — Design decisions taken by Houssem
 
-### D1. Every run tows a drawbar load (after step 2) — 2026-11-29
+### D1. Every run tows a drawbar load (after step 2)
 
 - **What:** every experiment run tows an implement modelled as a drawbar load
   (default 40 N, rearward along the heading). Level 3 varies soil × load.
@@ -27,7 +27,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   at 0.05–0.07. Step 1b found a real 1.7–2 s speed oscillation, hence the 4 s
   averaging rule. Commit `d89e0a2`; `implement.drawbar_N` in `configs/robot.yaml`.
 
-### D2. Seed ranges and clean-tree rule (before step 4a) — 2026-11-29
+### D2. Seed ranges and clean-tree rule (before step 4a)
 
 - **What:** training runs use seeds ≥ 100000, experiment runs 1–99999. Runs of
   split `training` or `experiment` refuse to start on a dirty git tree.
@@ -39,7 +39,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   energy fit) also lie above 100000; they are distinguished by split and by
   the `purpose` field of the run json, as specified by Houssem per step.
 
-### D3. Level 3 scope restricted to trained soils (after step 4b) — 2026-11-29
+### D3. Level 3 scope restricted to trained soils (after step 4b)
 
 - **What:** `slip_mlp_v1` is declared valid only on trained soils. Level 3
   varies soil × load within firm / sand / wet × 0–80 N. Estimator
@@ -50,7 +50,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   (−0.07 / −0.03) and wet (−0.24 / −0.07), and the variance is overconfident
   (held-out wet: 1-sigma coverage 0.03–0.08). Commit `08cdfcc`.
 
-### D4. 5 s standstill at the start of every run (after step 5 diagnosis) — 2026-11-29
+### D4. 5 s standstill at the start of every run (after step 5 diagnosis)
 
 - **What:** every run starts with a 5 s standstill for gyro-bias
   initialisation, identical in all conditions (`standstill_s: 5.0` in
@@ -62,7 +62,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   (L0) and 5 runs (L1), all 60 s runs; the heading error correlated 0.80 with
   (remaining bias error × duration). Commit `01db79f`.
 
-### D5. sigma_gyro fixed to the sensor value (after step 5 diagnosis) — 2026-11-29
+### D5. sigma_gyro fixed to the sensor value (after step 5 diagnosis)
 
 - **What:** `sigma_gyro` = noise density × √rate = 0.002443 rad/s in both L0
   and L1; not tuned.
@@ -72,7 +72,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - **Evidence:** first tuning result in commit `ca7ee4d` (`configs/ekf.yaml`
   at that commit); design note commit `01db79f`.
 
-### D6. q_bg fixed to the sensor value (after the revised check e' failed) — 2026-11-29
+### D6. q_bg fixed to the sensor value (after the revised check e' failed)
 
 - **What:** `q_bg` (gyro-bias random walk) = `bias_walk_rads_sqrts` = 1e-4
   rad/s/√s in both L0 and L1; not tuned. Only `sigma_odo`, `q_v`, `q_w` (and
@@ -86,7 +86,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   heading error 3.97° vs own std 1.25° (ratio 3.16 > 3). After the fix both
   modes report ~2.8–2.9° std at 90 s, largest ratio 1.42. Commit `1017a36`.
 
-### D7. Unicycle kinematic floor accepted (after step 5 diagnosis) — 2026-11-29
+### D7. Unicycle kinematic floor accepted (after step 5 diagnosis)
 
 - **What:** the unicycle model has a measured floor of ~0.7 % of path length
   from unmodelled sideways velocity; accepted and reported as a limitation.
@@ -98,7 +98,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   0.011 % with it); "kinematic_floor" column of `verify_step5.py`
   (firm 0.718, sand 0.839, wet 0.606, field 0.614, all 0.703 %).
 
-### D8. P1 cost definition and imperfect prior map (after step 6) — 2026-11-29
+### D8. P1 cost definition and imperfect prior map (after step 6)
 
 - **Finding (step 6):** lambda_hat does not improve the prediction of power.
   Held-out MAPE is 3.02 % with the lambda_hat term and 3.19 % without it
@@ -118,7 +118,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - **Who decided:** Houssem.
 - **Evidence:** `verify_step6.py` output (report-only table); commit `5be175e`.
 
-### D9. Slip estimator retrained as v2 with closed-loop-style data (after step 7a) — 2026-11-29
+### D9. Slip estimator retrained as v2 with closed-loop-style data (after step 7a)
 
 - **What failed:** step 7a check (e). In the closed-loop missions (seeds
   400000-400002, drawbar 60 N) the lambda_hat MAE of `slip_mlp_v1` was 0.0488
@@ -141,7 +141,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - **Evidence:** `logs/verify_step7a.txt` (first run) and the two diagnostics
   reported with it. The check was NOT changed.
 
-### D12. SCM shear-displacement flaw: patch Chrono SCM and re-run the pipeline — 2026-11-29
+### D12. SCM shear-displacement flaw: patch Chrono SCM and re-run the pipeline
 
 - **Diagnosis (Houssem):** the 1.9 s speed / slip oscillation (first seen in
   step 1b, limiting the slip estimator in step 7a, D9) is a modelling flaw in
@@ -176,7 +176,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   `results/tables/scm_shear_unpatched.json`; the patch verification output is
   kept in `logs/verify_scm_patch.txt`.
 
-### D13. SCM patch v2 (per-wheel-pass shear reset) adopted; v1 rejected — 2026-11-29
+### D13. SCM patch v2 (per-wheel-pass shear reset) adopted; v1 rejected
 
 - **First verification (patch v1, `patches/scm_kshear_reset.patch`,
   `logs/verify_scm_patch.txt`):** checks (a)-(c) passed, (d) and (e) failed.
@@ -251,7 +251,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   configure; all source builds were configured twice so that their compile
   flags and definitions are identical.
 
-### D14. Re-run of the pipeline on the patched simulator (v3): decisions taken BEFORE running — 2026-11-29
+### D14. Re-run of the pipeline on the patched simulator (v3): decisions taken BEFORE running
 
 - **Decided by Houssem before any v3 run was generated:**
   1. `verify_step4b.py` check (c) (leave-one-soil-out: MLP MAE < zero-slip
@@ -277,7 +277,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   verify_step7a.py, field `test_mission`) is brought back to `main` in the
   same commit, without the v2 results (`configs/ekf.yaml`, figures).
 
-### D15. Step 4a check (b) failed on the v3 data — accepted; edge rows excluded from all training — 2026-11-29
+### D15. Step 4a check (b) failed on the v3 data — accepted; edge rows excluded from all training
 
 - **What failed:** `verify_step4a.py` check (b) ("robot stayed >= 0.5 m
   inside the terrain in 100 % of rows") on the v3 step-command data: run
@@ -301,7 +301,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   energy runs, all verify scripts) excludes nothing (choice of the
   assistant, Part D).
 
-### D16. Step 4b checks (i), (j): limits scaled by the median-slip ratio — decided BEFORE training v3 — 2026-11-29
+### D16. Step 4b checks (i), (j): limits scaled by the median-slip ratio — decided BEFORE training v3
 
 - **Decided by Houssem before `slip_mlp_v3` was trained** (and before the v3
   closed-loop data were generated).
@@ -322,7 +322,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   (new option `--train-dir`; all 8 checks pass there, medians 0.0718 /
   0.1464 / 0.2685 as recorded in step 4a).
 
-### D18. L0 strengthened: calibrated effective wheel radius; q_pos range extended — decided BEFORE pre-registration — 2026-11-29
+### D18. L0 strengthened: calibrated effective wheel radius; q_pos range extended — decided BEFORE pre-registration
 
 - **Why (Houssem):** on the patched physics L0 was much weaker than L1
   (step 5, v3: position RMSE 13.3 % of path against 0.64 %). Real robots
@@ -349,7 +349,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   heading std). Not accepted (D19). Evidence: `logs/v3/tune_ekf_d18.txt`,
   `logs/v3/verify_step5_d18.txt`, `logs/v3/verify_step7a_d18.txt`.
 
-### D19. Separate odometry noises and heading-aware tuning objective, both modes — 2026-11-29
+### D19. Separate odometry noises and heading-aware tuning objective, both modes
 
 - **Why (Houssem):** the (e') failure after D18 is NOT accepted: a baseline
   with degraded heading would favour L1.
@@ -379,7 +379,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - **Evidence:** `logs/v3/tune_ekf_d19.txt`, `logs/v3/verify_step5_d19.txt`,
   `logs/v3/verify_step7a_d19.txt`.
 
-### D20. Robot footprint in P1's cost map — 2026-11-29
+### D20. Robot footprint in P1's cost map
 
 - **Why (Houssem):** in step 7b P1 planned the robot CENTRE next to costly
   cells (mean estimated |y| 2.48 m against the strip edge at 2.50 m), so the
@@ -393,7 +393,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   cell and its 4 edge neighbours (diagonals are 0.354 m away). The learned
   (undilated) map is kept and saved; the planner gets the dilated one.
 
-### D21. Lateral drift diagnostic (step 7c, part 1) — 2026-11-29
+### D21. Lateral drift diagnostic (step 7c, part 1)
 
 - **D21a (Houssem): physical left yaw accepted as a simulator property.**
   Open loop on uniform firm soil the robot yaws to its own left: 0.23-0.25 m
@@ -421,7 +421,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 
 ---
 
-### D22. Primary outcome and analysis of I changed before the freeze — 2026-11-29
+### D22. Primary outcome and analysis of I changed before the freeze
 
 - **Decided by Houssem after the pilot and before any experiment run.** The
   pilot is discarded. Reason: a VALIDITY flaw, not the direction of an effect.
@@ -443,7 +443,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   excludes 0 AND its sign equals the sign of the mean Level 3 I.
 - **Seeds.** Experiment seeds are 500000-699999; PROJECT_CONTEXT updated.
 - **Confidence interval of I: correction of the error term (decided by
-  Houssem on 2026-11-29 for consistency with the paired design and the
+  Houssem for consistency with the paired design and the
   sample-size rule, not for direction; question raised by the assistant
   while testing `src/analyze.py` on the pilot).** Applied everywhere:
   Level 2 CI of I and of ln(DA / CB) from the per-field contrasts
@@ -465,7 +465,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   path at every replan (C: 101 of 101, D: 122 of 122; the replay reproduces
   the logged plan events exactly), and every logged column of C equals A and
   of D equals B. The zero contrast of that field is therefore genuine.
-- **Pre-freeze design fix: firm headland (decided by Houssem on 2026-11-29,
+- **Pre-freeze design fix: firm headland (decided by Houssem,
   not result-driven; it removes censoring and, if anything, helps L0).** A
   smoke run before the freeze (seed 900001, condition A, sand field, 20 N,
   split diag) ended with `left_field`: L0's calibrated radius underestimates
@@ -485,7 +485,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - **Placeholders filled by their rules:** n = 30 (n_sup 3, n_tost 3 on the
   primary outcome, floor 30); top load 80 N (0 of 4 timeouts).
 
-### D23. Not used: the pre-registered analysis ran unchanged — 2026-11-30
+### D23. Not used: the pre-registered analysis ran unchanged
 
 - Houssem reserved D23 for a BUG fix of `src/analyze.py` (code not doing what
   the frozen text says), should the analysis of the experiment crash or
@@ -500,7 +500,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - There is therefore no deviation D23; the number is kept so that the list
   D1-D23 of the results summary is complete.
 
-### D24. Soil parameters verified; `configs/soils.yaml` kept unchanged (after the results) — 2026-11-30
+### D24. Soil parameters verified; `configs/soils.yaml` kept unchanged (after the results)
 
 - **Verification by Houssem, reported when the repository was prepared for
   publication, after the analysis commit `7664dc8`:** "n, kc, kphi, c, phi
@@ -529,7 +529,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 
 ## Part B — Changes to verification checks
 
-### C1. Step 5 check (c) → (c') — 2026-11-29
+### C1. Step 5 check (c) → (c')
 
 - **Original:** L1_oracle mean final error < 1 % of path length.
 - **Revised (c'):** L1_oracle mean final error < L1 mean final error in every
@@ -542,7 +542,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - **Evidence:** first `verify_step5.py` run (1.002 %); online = offline
   exactly (check f).
 
-### C2. Step 5 check (e) → (e') — 2026-11-29
+### C2. Step 5 check (e) → (e')
 
 - **Original:** final heading error < 5° for L0 and L1 in every one of the 36 runs.
 - **Revised (e'):** on 8 new 90 s runs (seeds 200200–200207, 5 s standstill):
@@ -556,7 +556,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - **Evidence:** see D4 and D6. Final result: mean 1.94° (L0), 1.92° (L1),
   largest ratio 1.42. Report-only original check: max 6.92° (L0), 6.10° (L1).
 
-### C3. Step 5 check (g): purpose string — 2026-11-29
+### C3. Step 5 check (g): purpose string
 
 - **What:** check (g) asserts purpose `ekf_tuning_v2` instead of `ekf_tuning`.
 - **Why:** the tuning runs were regenerated with the 5 s standstill (D4). The
@@ -565,14 +565,14 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - **Who decided:** Houssem (new runs and purpose name); the assistant adapted
   the check text accordingly.
 
-### C4. Step 4b check (c) (LOSO) → report only — 2026-11-29
+### C4. Step 4b check (c) (LOSO) → report only
 
 - **Original:** blocking check "LOSO: MLP MAE < zero-slip MAE on every
   held-out soil" (failed for v2 on firm, accepted as D11).
 - **Revised:** report only from the v3 re-run on; decided before running
   (D14). Reason: the experiment uses trained soils only (D3, D11).
 
-### C5. Step 4b checks (i), (j): limits scaled — 2026-11-29
+### C5. Step 4b checks (i), (j): limits scaled
 
 - **Original:** (i) instantaneous MAE <= 0.025 firm / sand, <= 0.035 wet;
   (j) MAE of 2 s averages <= 0.015 firm / sand, <= 0.025 wet.
@@ -584,7 +584,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 
 ## Part C — Failed checks that were accepted
 
-### F1. Step 5 check (c') failed on firm — accepted — 2026-11-29
+### F1. Step 5 check (c') failed on firm — accepted
 
 - **What:** (c') failed on firm by 0.04 % of path (oracle 0.787 % vs L1
   0.749 %); both at the kinematic floor 0.718 %; per-run 4/10 vs 6/10;
@@ -599,7 +599,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   "ALL CHECKS: FAIL" because of this one check). Mean final errors: 0.163 m
   (oracle) vs 0.154 m (L1) on ~20 m paths.
 
-### D10 (F2). Step 4c check (j) failed on firm — accepted — 2026-11-29
+### D10 (F2). Step 4c check (j) failed on firm — accepted
 
 - **What:** v2 check (j) failed on firm by 0.0005 (0.0155 vs 0.015); sand and
   wet pass; v2 firm improved from v1 0.0261.
@@ -610,7 +610,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   `mlp_test_cl` runs: firm 0.0155 (limit 0.015), sand 0.0113 (limit 0.015),
   wet 0.0148 (limit 0.025); v1 on the same runs: 0.0261 / 0.0129 / 0.0169.
 
-### D11 (F3). Step 4c check (c) LOSO failed on firm — accepted — 2026-11-29
+### D11 (F3). Step 4c check (c) LOSO failed on firm — accepted
 
 - **What:** v2 check (c) LOSO failed on firm (ratio 1.057; v1 was 0.49).
 - **Why accepted:** part of the trained-soils-only scope (D3); the experiment
@@ -622,7 +622,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   0.622). Held-out R² (L / R): firm −0.888 / −0.831, sand 0.489 / 0.443,
   wet −0.521 / −0.339.
 
-### F4. SCM patch verification check (d) failed — accepted — 2026-11-29
+### F4. SCM patch verification check (d) failed — accepted
 
 - **Check:** patched, rear offset 0: slip between the unpatched offset-0 and
   offset-0.12 values. **Result (patch v2):** 0.2527, bounds 0.1357 and 0.2449.
@@ -630,14 +630,14 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   wrong (no compaction-dependent strength gain in SCM, shorter contact patch
   in the rut). Explanation and measured contact lengths: D13.
 
-### F5. Step 4a check (b) failed on the v3 data — accepted — 2026-11-29
+### F5. Step 4a check (b) failed on the v3 data — accepted
 
 - **Check:** robot stayed >= 0.5 m inside the terrain in 100 % of rows.
   **Result:** minimum 0.395 m, 249 of 900 000 rows (one run).
 - **Decision (Houssem):** accepted, check not changed, data not regenerated;
   edge rows are excluded from all training labels (D15).
 
-### D17 (F6). Step 4b check (d) (calibration) failed for v3 — accepted — 2026-11-29
+### D17 (F6). Step 4b check (d) (calibration) failed for v3 — accepted
 
 - **Check:** calibration: 1-sigma coverage in [0.55, 0.80], 2-sigma in
   [0.88, 0.99] (in-distribution test, all soils, both sides).
@@ -652,7 +652,7 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
   that would add a method step after seeing test results.
 - **Evidence:** `logs/v3/verify_step4b.txt`.
 
-### Note on accepted failures — 2026-11-29
+### Note on accepted failures
 
 From pre-registration (step 7b) on, pass criteria are fixed before running
 and are not accepted after failure.
@@ -664,35 +664,35 @@ and are not accepted after failure.
 These were reported to Houssem in the step reports; they are listed here so
 that the record is complete. None changes a check.
 
-| Date | Step | What | Why |
-|---|---|---|---|
-| 2026-11-28 | 1 | Soil values typed from memory of Wong (2008) Table 2.3; clayey soil uses the 38 % moisture row. | The book was not available; every value is marked "to be verified by Houssem" in `configs/soils.yaml`. **Still open.** |
-| 2026-11-28 | 1 | Sinkage = mean SCM node sinkage under the four wheel centres; chassis centre 0.05 m above the axles. | Not specified. |
-| 2026-11-29 | 3 | White-noise convention: per-sample std = density × √rate. Accelerometer noise/bias on all three axes; accelerometer reads the mean acceleration over each 10 ms interval. Encoders have quantisation only. | Not specified; avoids aliasing of 1 kHz contact chatter. |
-| 2026-11-29 | 4a | Field training runs start inside a patch (margin 0 instead of 1.5 m), chosen on dry runs in the diag split before the dataset was generated. | With the first setting only 10.7 % of field rows were on sand (check g needs ≥ 10 %); the change gives 12.9 % / 19.0 %. |
-| 2026-11-29 | 4a | Boundary rule also cuts the current segment when the robot enters the 3 m zone and uses only tight radii (0.8 / 1 m). | Otherwise the robot could cross the 0.5 m limit of check (b). |
-| 2026-11-29 | 4a, 4b, 5 | Code committed before the runs / training / tuning runs ("committed before ..." commits). | Required by the clean-tree rule (D2) so that runs and the frozen model carry a clean commit. |
-| 2026-11-29 | 4b | Model input = flattened 0.3 s window of 9 per-sample inputs; label smoothing window 11 samples. | Window chosen by validation NLL as specified; 0.1 s centred needs an odd length. |
-| 2026-11-29 | 5 | Standstill update in the EKF (zero speed and yaw rate when commands and encoders are zero), identical in L0 and L1. | Without it the gyro bias is never observable. |
-| 2026-11-29 | 5 | Position process noise `q_pos`, set in a second tuning stage by a 95 % containment rule, same rule for both modes. | The position-RMSE objective cannot set a covariance. |
-| 2026-11-29 | 5 | `chi_cal` calibrated against the TRUE yaw rate of the tuning runs. | Calibration step, tuning runs only. |
-| 2026-11-29 | 6 | Held-out split of the energy-fit runs is stratified: one run per group plus two more from distinct groups (seeded). Drawbar load F is used as a model feature as a known run setting. Window soil = majority soil under the robot (true position, offline calibration only). | Not specified; a plain random draw of 6 could leave a soil without a held-out run. |
-| 2026-11-29 | 4b, 6 (v3) | D15 edge rule: applied to training / validation labels and energy FIT windows only; a fit window with any edge row is dropped whole; evaluation data are not filtered. `verify_step4a.py` got `--train-dir` / `--figure` to produce the unpatched 4a output for D16. | D15 says "training labels"; evaluation should see all rows. No saved unpatched 4a output existed. |
-| 2026-11-29 | 5 (D18) | `s_cal` formula (least squares of true forward speed on encoder forward speed, all rows); L0 effective track = `s_cal * chi_cal * track` so the calibrated yaw rate is unchanged; `q_pos` grid = 10 log-spaced values in [0.005, 0.5]. | D18 gives the model `v_side = s_cal * w_side * r` and the range, not these details. |
-| 2026-11-29 | 5 (D19) | Odometry noise covariance: `diag(sigma_odo_v^2, sigma_odo_w^2)` (L1: plus the propagated slip variance); `sigma_odo_v` range = old `sigma_odo` range; heading RMSE over all rows against the true yaw. `verify_step5.py` prints heading RMSE and `sigma_odo_w` (report only). | D19 names the two parameters and the objective, not the covariance form. |
-| 2026-11-29 | 7b | Cost map: windows with mean wheel speed < 0.05 m/s or (1 − mean lambda_hat) < 0.05 are skipped (`configs/cost_map.yaml`); `CostMap` takes the planner's cell centres, the wheel radius and the config as extra arguments; the planner divides the cost map by its minimum internally (a uniform map is then exactly the P0 problem). Unmapped patches are marked `mapped: false` in `configs/field.yaml`. Check (c) uses the cells crossed by the TRUE path (wet: cell centre inside the patch; firm: cell centre on true firm soil) of mission D, first seed; the wet reference is `energy_per_metre(wet, lambda_prior[wet], 0, F, v)`. Check (e) times cost-map assembly + A* + smoothing. `lambda_prior` is read from the existing key `median_lambda_hat` of `energy_v3.json` (file not rewritten). D0 of `E_progress` = TRUE distance to the goal at the start of the mission phase. | The specification leaves these open. |
-| 2026-11-29 | 7c (D20, D21) | Footprint dilation = maximum over the cells whose centre lies within 0.30 m of the cell centre (grid 0.25 m: the cell and its 4 neighbours). The D21 diagnostic was committed with its own message "D21: lateral drift diagnostic (accepted simulator property)"; `SkidSteerSim(rigid_ground=True)` exists for that diagnostic only. | D20 gives the half-width, not the cell rule; no commit message was given for D21. |
-| 2026-11-29 | 7c (field generator) | `make_field`: the start heading points at the goal; geometry and soil labels come from two separate random streams of the seed, so the "mixed", "sand" and "wet" fields of one seed have the same patches; a rejected draw re-draws the whole patch set; generator test seeds 900000-900999; the field is passed to `run_mission` as a dict (mission `None`) and stored in the run json as `field_def`. | Not specified. |
-| 2026-11-29 | 7c (mission outcomes) | New outcome keys: `along_track_error_m` (positive = short of the goal), `cross_track_error_m` (positive = left of the start->goal line), `true_path_in_patches_m`, `true_slip_mean_in_patches` (`None` if the robot never entered a patch). `true_success_radius` changed from 0.5 m to 1.0 m (`configs/mission.yaml`), descriptive only. | D21b and the pre-registration ask for these outcomes; signs and the `None` convention are not specified. |
-| 2026-11-29 | 7c (pilot) | Print-only fix before the pre-registration commit: the per-run table of `src/pilot.py` crashed on a run with `true_slip_mean_in_patches = None`; it now prints "-". Found when preparing the smoke test (seed 900000, split diag, used only for "the code runs"); no mission code and no number is affected. The first smoke launch failed before any mission started (started from stdin, which the spawned workers cannot import) and was repeated from a script file. Field generator, mission changes and pilot scripts were committed with the own message "Step 7c: field generator, mission outcomes, pilot scripts". | Confirmed by Houssem on 2026-11-29: bugs found by the smoke test are fixed, re-tested and recorded before the pre-registration commit. No commit message was given for this code. |
-| 2026-11-29 | D22 / freeze | Own choices in the frozen analysis: (1) e_c uses the first logged 100 Hz row with p_c >= P_f, no interpolation; start and unit vector from the mission definition; energy counted from the first mission row. (2) SESOI = 2 % of the mean of the PRIMARY outcome e of A (the draft said E_progress, which was the primary outcome then). (3) Formulas of the per-field main effects: L_f = (B + D - A - C) / 2, P_f = (C + D - A - B) / 2; the per-field method is also used for I of the secondary outcomes. (4) Mixed model reported alongside: MixedLM REML, optimisers tried in the order lbfgs, bfgs, powell, nm; fallback OLS with field fixed effects, labelled. (5) "Mean Level 3 I" = unweighted mean of the 8 cell estimates; the slope CI is the t interval of WLS. (6) `src/analyze.py --pilot-test` executes the P1static and Level 3 code paths with stand-ins made from pilot runs (D runs relabelled; artificial cells of 2 fields), all labelled "PILOT - DISCARDED - CODE TEST"; `results/pilot_test/` is git-ignored. (7) `src/power_analysis.py`: scipy's noncentral t returns NaN for large noncentrality (it printed n_sup = 9 and power "nan"); the defining integral is now used in that case (agrees with scipy to 1e-9 where scipy works; n_sup = 3; n = 30 in both cases). (8) `src/run_experiment.py`, `configs/experiment.yaml` and `src/prereg_hashes.py` are part of the frozen commit, because the runner must be in the commit it checks; run ids `L2_<cond>_<seed>` and `L3_<soil>_<load>N_<cond>_<seed>`. | Not specified, or needed to make the plan executable. |
-| 2026-11-30 | Results | Additions after the freeze, none of them changes a frozen file: (1) `src/explore_descriptive.py`, asked for by Houssem, prints descriptive tables under the heading "EXPLORATORY - NOT PRE-REGISTERED" (no test, no interval). Own choices in it: Level 3 is tabulated per (soil, load) cell as well as Level 2; metres in the unmapped patch = true path inside the rectangle of the unmapped patch, segment rule of `mission.py` (code check against the logged sand + wet metres: difference 0 in all 406 runs); "P1 planned exactly the P0 path" = paths equal at EVERY replan in the offline replay of `src/diag_plan_replay.py` from the logged inputs of the P1 run (for P1static the cost map gets no samples); the comparison of all logged columns with the P0 run of the same L is printed next to it. (2) `src/make_results_summary.py` writes `results/RESULTS_SUMMARY.md` from the files written by `analyze.py` (no number is typed by hand). (3) The commit "Results: pre-registered analysis" also contains these two scripts and this file, not only `results/`. | The request names the tables, not these details; the summary must be reproducible by code. |
-| 2026-11-30 | Publication | Own choices in the commit "Repository documentation": `README.md`, `LICENSE`, `CITATION.cff`, `.mailmap` and `environment.yml` are at the repository root (`~/houssem_PHD_File`), not in `S1_chrono/`; the `prefix:` line of the conda export is removed (local path); copyright holder of the MIT licence = Houssem Ben Brahim; `CITATION.cff` cites the paper as an unpublished manuscript, year 2026, without affiliations or ORCID; D24 and two lines of Part E were written. (In that commit the header comment and the three `source` strings of `configs/soils.yaml` were reworded; reverted in the next commit, see D24.) | The request names the files, not these details. |
-| 2026-11-30 | Paper figure (not committed as a result) | Illustration figure tried on field 500022 (median I_f among the 23 fields where P1 changed the path, fixed rule); paths overlapped (L0/L1 differ only along-track), figure dropped per the pre-stated stop rule. | Decided by Houssem; the script and the figure files were deleted, nothing else changed. |
+| Step | What | Why |
+|---|---|---|
+| 1 | Soil values typed from memory of Wong (2008) Table 2.3; clayey soil uses the 38 % moisture row. | The book was not available; every value is marked "to be verified by Houssem" in `configs/soils.yaml`. **Still open.** |
+| 1 | Sinkage = mean SCM node sinkage under the four wheel centres; chassis centre 0.05 m above the axles. | Not specified. |
+| 3 | White-noise convention: per-sample std = density × √rate. Accelerometer noise/bias on all three axes; accelerometer reads the mean acceleration over each 10 ms interval. Encoders have quantisation only. | Not specified; avoids aliasing of 1 kHz contact chatter. |
+| 4a | Field training runs start inside a patch (margin 0 instead of 1.5 m), chosen on dry runs in the diag split before the dataset was generated. | With the first setting only 10.7 % of field rows were on sand (check g needs ≥ 10 %); the change gives 12.9 % / 19.0 %. |
+| 4a | Boundary rule also cuts the current segment when the robot enters the 3 m zone and uses only tight radii (0.8 / 1 m). | Otherwise the robot could cross the 0.5 m limit of check (b). |
+| 4a, 4b, 5 | Code committed before the runs / training / tuning runs ("committed before ..." commits). | Required by the clean-tree rule (D2) so that runs and the frozen model carry a clean commit. |
+| 4b | Model input = flattened 0.3 s window of 9 per-sample inputs; label smoothing window 11 samples. | Window chosen by validation NLL as specified; 0.1 s centred needs an odd length. |
+| 5 | Standstill update in the EKF (zero speed and yaw rate when commands and encoders are zero), identical in L0 and L1. | Without it the gyro bias is never observable. |
+| 5 | Position process noise `q_pos`, set in a second tuning stage by a 95 % containment rule, same rule for both modes. | The position-RMSE objective cannot set a covariance. |
+| 5 | `chi_cal` calibrated against the TRUE yaw rate of the tuning runs. | Calibration step, tuning runs only. |
+| 6 | Held-out split of the energy-fit runs is stratified: one run per group plus two more from distinct groups (seeded). Drawbar load F is used as a model feature as a known run setting. Window soil = majority soil under the robot (true position, offline calibration only). | Not specified; a plain random draw of 6 could leave a soil without a held-out run. |
+| 4b, 6 (v3) | D15 edge rule: applied to training / validation labels and energy FIT windows only; a fit window with any edge row is dropped whole; evaluation data are not filtered. `verify_step4a.py` got `--train-dir` / `--figure` to produce the unpatched 4a output for D16. | D15 says "training labels"; evaluation should see all rows. No saved unpatched 4a output existed. |
+| 5 (D18) | `s_cal` formula (least squares of true forward speed on encoder forward speed, all rows); L0 effective track = `s_cal * chi_cal * track` so the calibrated yaw rate is unchanged; `q_pos` grid = 10 log-spaced values in [0.005, 0.5]. | D18 gives the model `v_side = s_cal * w_side * r` and the range, not these details. |
+| 5 (D19) | Odometry noise covariance: `diag(sigma_odo_v^2, sigma_odo_w^2)` (L1: plus the propagated slip variance); `sigma_odo_v` range = old `sigma_odo` range; heading RMSE over all rows against the true yaw. `verify_step5.py` prints heading RMSE and `sigma_odo_w` (report only). | D19 names the two parameters and the objective, not the covariance form. |
+| 7b | Cost map: windows with mean wheel speed < 0.05 m/s or (1 − mean lambda_hat) < 0.05 are skipped (`configs/cost_map.yaml`); `CostMap` takes the planner's cell centres, the wheel radius and the config as extra arguments; the planner divides the cost map by its minimum internally (a uniform map is then exactly the P0 problem). Unmapped patches are marked `mapped: false` in `configs/field.yaml`. Check (c) uses the cells crossed by the TRUE path (wet: cell centre inside the patch; firm: cell centre on true firm soil) of mission D, first seed; the wet reference is `energy_per_metre(wet, lambda_prior[wet], 0, F, v)`. Check (e) times cost-map assembly + A* + smoothing. `lambda_prior` is read from the existing key `median_lambda_hat` of `energy_v3.json` (file not rewritten). D0 of `E_progress` = TRUE distance to the goal at the start of the mission phase. | The specification leaves these open. |
+| 7c (D20, D21) | Footprint dilation = maximum over the cells whose centre lies within 0.30 m of the cell centre (grid 0.25 m: the cell and its 4 neighbours). The D21 diagnostic was committed with its own message "D21: lateral drift diagnostic (accepted simulator property)"; `SkidSteerSim(rigid_ground=True)` exists for that diagnostic only. | D20 gives the half-width, not the cell rule; no commit message was given for D21. |
+| 7c (field generator) | `make_field`: the start heading points at the goal; geometry and soil labels come from two separate random streams of the seed, so the "mixed", "sand" and "wet" fields of one seed have the same patches; a rejected draw re-draws the whole patch set; generator test seeds 900000-900999; the field is passed to `run_mission` as a dict (mission `None`) and stored in the run json as `field_def`. | Not specified. |
+| 7c (mission outcomes) | New outcome keys: `along_track_error_m` (positive = short of the goal), `cross_track_error_m` (positive = left of the start->goal line), `true_path_in_patches_m`, `true_slip_mean_in_patches` (`None` if the robot never entered a patch). `true_success_radius` changed from 0.5 m to 1.0 m (`configs/mission.yaml`), descriptive only. | D21b and the pre-registration ask for these outcomes; signs and the `None` convention are not specified. |
+| 7c (pilot) | Print-only fix before the pre-registration commit: the per-run table of `src/pilot.py` crashed on a run with `true_slip_mean_in_patches = None`; it now prints "-". Found when preparing the smoke test (seed 900000, split diag, used only for "the code runs"); no mission code and no number is affected. The first smoke launch failed before any mission started (started from stdin, which the spawned workers cannot import) and was repeated from a script file. Field generator, mission changes and pilot scripts were committed with the own message "Step 7c: field generator, mission outcomes, pilot scripts". | Confirmed by Houssem: bugs found by the smoke test are fixed, re-tested and recorded before the pre-registration commit. No commit message was given for this code. |
+| D22 / freeze | Own choices in the frozen analysis: (1) e_c uses the first logged 100 Hz row with p_c >= P_f, no interpolation; start and unit vector from the mission definition; energy counted from the first mission row. (2) SESOI = 2 % of the mean of the PRIMARY outcome e of A (the draft said E_progress, which was the primary outcome then). (3) Formulas of the per-field main effects: L_f = (B + D - A - C) / 2, P_f = (C + D - A - B) / 2; the per-field method is also used for I of the secondary outcomes. (4) Mixed model reported alongside: MixedLM REML, optimisers tried in the order lbfgs, bfgs, powell, nm; fallback OLS with field fixed effects, labelled. (5) "Mean Level 3 I" = unweighted mean of the 8 cell estimates; the slope CI is the t interval of WLS. (6) `src/analyze.py --pilot-test` executes the P1static and Level 3 code paths with stand-ins made from pilot runs (D runs relabelled; artificial cells of 2 fields), all labelled "PILOT - DISCARDED - CODE TEST"; `results/pilot_test/` is git-ignored. (7) `src/power_analysis.py`: scipy's noncentral t returns NaN for large noncentrality (it printed n_sup = 9 and power "nan"); the defining integral is now used in that case (agrees with scipy to 1e-9 where scipy works; n_sup = 3; n = 30 in both cases). (8) `src/run_experiment.py`, `configs/experiment.yaml` and `src/prereg_hashes.py` are part of the frozen commit, because the runner must be in the commit it checks; run ids `L2_<cond>_<seed>` and `L3_<soil>_<load>N_<cond>_<seed>`. | Not specified, or needed to make the plan executable. |
+| Results | Additions after the freeze, none of them changes a frozen file: (1) `src/explore_descriptive.py`, asked for by Houssem, prints descriptive tables under the heading "EXPLORATORY - NOT PRE-REGISTERED" (no test, no interval). Own choices in it: Level 3 is tabulated per (soil, load) cell as well as Level 2; metres in the unmapped patch = true path inside the rectangle of the unmapped patch, segment rule of `mission.py` (code check against the logged sand + wet metres: difference 0 in all 406 runs); "P1 planned exactly the P0 path" = paths equal at EVERY replan in the offline replay of `src/diag_plan_replay.py` from the logged inputs of the P1 run (for P1static the cost map gets no samples); the comparison of all logged columns with the P0 run of the same L is printed next to it. (2) `src/make_results_summary.py` writes `results/RESULTS_SUMMARY.md` from the files written by `analyze.py` (no number is typed by hand). (3) The commit "Results: pre-registered analysis" also contains these two scripts and this file, not only `results/`. | The request names the tables, not these details; the summary must be reproducible by code. |
+| Publication | Own choices in the commit "Repository documentation": `README.md`, `LICENSE`, `CITATION.cff`, `.mailmap` and `environment.yml` are at the repository root (`~/houssem_PHD_File`), not in `S1_chrono/`; the `prefix:` line of the conda export is removed (local path); copyright holder of the MIT licence = Houssem Ben Brahim; `CITATION.cff` cites the paper as an unpublished manuscript, year 2026, without affiliations or ORCID; D24 and two lines of Part E were written. (In that commit the header comment and the three `source` strings of `configs/soils.yaml` were reworded; reverted in the next commit, see D24.) | The request names the files, not these details. |
+| Paper figure (not committed as a result) | Illustration figure tried on field 500022 (median I_f among the 23 fields where P1 changed the path, fixed rule); paths overlapped (L0/L1 differ only along-track), figure dropped per the pre-stated stop rule. | Decided by Houssem; the script and the figure files were deleted, nothing else changed. |
 
 ## Part E — Known limitations carried forward
 
-- Soil parameters: n, kc, kphi, c, phi verified by Houssem on 2026-11-30 (D24); the Janosi K of each soil (0.010-0.025 m) is an assumption, not from Table 2.3.
+- Soil parameters: n, kc, kphi, c, phi verified by Houssem (D24); the Janosi K of each soil (0.010-0.025 m) is an assumption, not from Table 2.3.
 - The slip estimator is valid only on trained soils (D3).
 - The unicycle model has a ~0.7 % of path kinematic floor (D7).
 - L0's position covariance is not consistent on wet soil (95 % containment
