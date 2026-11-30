@@ -199,6 +199,13 @@ only on the three trained soils and loads of 0-80 N; SCM has no
 compaction-dependent strength gain; the Janosi shear modulus of each soil is
 an assumption.
 
+## AI assistance
+
+Code, tests and documentation were written with an AI coding assistant
+(Anthropic Claude) under the direction of the authors, who designed the
+study, decided every deviation and checked all results. Commits made with
+the assistant carry its co-author line in the history.
+
 ## Licence and citation
 
 Our code is under the MIT licence ([LICENSE](LICENSE)). The files in

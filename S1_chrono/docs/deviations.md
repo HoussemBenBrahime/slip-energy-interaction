@@ -6,7 +6,8 @@ Each entry gives: **what** changed, **why**, **who decided**, and the **evidence
 (script output, commit). Nothing here changes a result after the fact; entries
 are added when the decision is taken.
 
-"Assistant" = the coding assistant (Claude). "Houssem" = Houssem Ben Brahim.
+"Assistant" = the AI coding assistant used to write the code under
+the author's direction (see README, "AI assistance"). "Houssem" = Houssem Ben Brahim.
 Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 
 ---
