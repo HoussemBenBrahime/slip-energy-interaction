@@ -1,11 +1,11 @@
 # SCM (Bekker-Wong / Janosi-Hanamoto) soil parameters for paper S1.
 #
-# !!! HOUSSEM MUST VERIFY EVERY VALUE BELOW AGAINST THE BOOK !!!
 # Source: J. Y. Wong, "Theory of Ground Vehicles", 4th ed., Wiley, 2008,
-# Table 2.3. The numbers were typed in by the coding assistant from memory of
-# that table, NOT copied from the book, so each one (Kphi, Kc, n, cohesion,
-# friction) and the chosen moisture-content row must be checked before any
-# result is published.
+# Table 2.3. The numbers were first typed in by the coding assistant from
+# memory of that table. Verified by Houssem on 2026-11-30 (deviations D24):
+# n, kc, kphi, c, phi verified against Wong (2008) Table 2.3 (reproduced in
+# NASA TM-20250006958, Table 1); janosi K is an assumption. No value was
+# changed by the verification (comments and "source" strings only).
 #
 # Units (SI, as SCMTerrain.SetSoilParameters expects):
 #   Kphi      N/m^(n+2)   (book: kN/m^(n+2), x1000)
@@ -28,7 +28,7 @@ firm:
   janosi: 0.01
   elastic_K: 4e7
   damping_R: 3e4
-  source: "Wong 2008, Theory of Ground Vehicles 4th ed., Table 2.3: sandy loam (LLL), moisture 15% - TO BE VERIFIED BY HOUSSEM"
+  source: "Wong 2008, Theory of Ground Vehicles 4th ed., Table 2.3: sandy loam (LLL), moisture 15% - n, kc, kphi, c, phi verified against Wong (2008) Table 2.3 (reproduced in NASA TM-20250006958, Table 1); janosi K is an assumption"
 
 sand:
   Kphi: 1528.43e3
@@ -39,7 +39,7 @@ sand:
   janosi: 0.02
   elastic_K: 4e7
   damping_R: 3e4
-  source: "Wong 2008, Theory of Ground Vehicles 4th ed., Table 2.3: dry sand (LLL), moisture 0% - TO BE VERIFIED BY HOUSSEM"
+  source: "Wong 2008, Theory of Ground Vehicles 4th ed., Table 2.3: dry sand (LLL), moisture 0% - n, kc, kphi, c, phi verified against Wong (2008) Table 2.3 (reproduced in NASA TM-20250006958, Table 1); janosi K is an assumption"
 
 # The table has two clayey-soil (Thailand) rows; the 38 % moisture row is used
 # here. (The 55 % row would be roughly: Kphi 1262.53e3, Kc 16.03e3, n 0.7,
@@ -53,4 +53,4 @@ wet:
   janosi: 0.025
   elastic_K: 4e7
   damping_R: 3e4
-  source: "Wong 2008, Theory of Ground Vehicles 4th ed., Table 2.3: clayey soil (Thailand), moisture 38% - TO BE VERIFIED BY HOUSSEM"
+  source: "Wong 2008, Theory of Ground Vehicles 4th ed., Table 2.3: clayey soil (Thailand), moisture 38% - n, kc, kphi, c, phi verified against Wong (2008) Table 2.3 (reproduced in NASA TM-20250006958, Table 1); janosi K is an assumption"

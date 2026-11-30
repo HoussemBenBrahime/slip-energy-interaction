@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this code or these results, please cite the paper below."
+title: "Do Slip-Aware Localisation and Energy-Aware Planning Interact on Deformable Soil? A Terramechanics Simulation Study (code, pre-registration and results)"
+type: software
+authors:
+  - family-names: "Ben Brahim"
+    given-names: "Houssem"
+  - family-names: "Ghariani"
+    given-names: "Moez"
+  - family-names: "Haddad"
+    given-names: "Abdelhakim"
+repository-code: "https://github.com/HoussemBenBrahime/slip-energy-interaction"
+license: MIT
+preferred-citation:
+  type: unpublished
+  title: "Do Slip-Aware Localisation and Energy-Aware Planning Interact on Deformable Soil? A Terramechanics Simulation Study"
+  authors:
+    - family-names: "Ben Brahim"
+      given-names: "Houssem"
+    - family-names: "Ghariani"
+      given-names: "Moez"
+    - family-names: "Haddad"
+      given-names: "Abdelhakim"
+  year: 2026
+  notes: "Manuscript in preparation."
