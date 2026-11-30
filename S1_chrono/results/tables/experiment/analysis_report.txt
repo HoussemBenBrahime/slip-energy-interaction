@@ -1,0 +1,71 @@
+ANALYSIS OF THE EXPERIMENT (docs/preregistration.md)
+
+LEVEL 2 (H1): 30 fields, 150 runs (A: 30, B: 30, C: 30, D: 30, P1static: 30)
+fields excluded from the models: 0
+run statuses per condition (left_field counts as a timeout = failure):
+  status    success
+  cond             
+  A              30
+  B              30
+  C              30
+  D              30
+  P1static       30
+PRIMARY outcome e [J/m]: 30 complete fields, 120 runs; decision analysis = per-field contrasts, t with 29 df
+  condition means: A 162.947, B 162.978, C 161.368, D 161.017
+  common progress P_f [m]: mean 31.192, min 26.790, max 33.785
+  per-field I_f: mean -0.3825, SD 1.4540 (n - 1)
+  I = -0.382 (SE 0.265; 95 % CI -0.925 to +0.160; 90 % CI -0.834 to +0.069)
+  SESOI = 2 % of the mean e of A = 3.2589 J/m
+  DECISION: EQUIVALENCE (90 % CI within +-SESOI)
+  main effect of L (L1 - L0, averaged over P) = -0.160 (SE 0.136; 95 % CI -0.439 to +0.119; 90 % CI -0.392 to +0.072)
+  main effect of P (P1 - P0, averaged over L) = -1.770 (SE 0.869; 95 % CI -3.547 to +0.007; 90 % CI -3.246 to -0.294)
+  reported alongside, NOT used for the decision: MixedLM REML (lbfgs), var(field) 68.8379, var(residual) 7.9111
+    I (L:P) = -0.382 (SE 1.027; 95 % CI -2.395 to +1.630; 90 % CI -2.072 to +1.307)
+    L main = -0.160 (SE 0.514; 95 % CI -1.167 to +0.846; 90 % CI -1.005 to +0.685)
+    P main = -1.770 (SE 0.514; 95 % CI -2.776 to -0.763; 90 % CI -2.615 to -0.925)
+  ln scale (per-field contrasts): ln(D A / (C B)) = -0.00225 (SE 0.00153; 95 % CI -0.00537 to +0.00087; 90 % CI -0.00484 to +0.00035); ratio D A / (C B) = 0.99775 (95 % CI 0.99464 to 1.00088)
+SECONDARY outcomes (per-field contrasts; a field with an undefined value is left out; the mixed model of each outcome is in level2_models.csv):
+  E_progress [J/m] (30 fields): means A 163.993, B 164.026, C 162.619, D 162.482
+    I = -0.170 (SE 0.320; 95 % CI -0.823 to +0.484; 90 % CI -0.713 to +0.373)
+    L main = -0.052 (SE 0.342; 95 % CI -0.751 to +0.648; 90 % CI -0.632 to +0.529)
+    P main = -1.459 (SE 0.755; 95 % CI -3.004 to +0.085; 90 % CI -2.742 to -0.176)
+  |along-track error| [m] (30 fields): means A 2.916, B 0.509, C 2.332, D 0.441
+    I = +0.514 (SE 0.162; 95 % CI +0.183 to +0.846; 90 % CI +0.239 to +0.790)
+    L main = -2.149 (SE 0.310; 95 % CI -2.784 to -1.514; 90 % CI -2.677 to -1.621)
+    P main = -0.326 (SE 0.110; 95 % CI -0.551 to -0.101; 90 % CI -0.513 to -0.139)
+  |cross-track error| [m] (30 fields): means A 0.640, B 0.773, C 0.669, D 0.776
+    I = -0.025 (SE 0.029; 95 % CI -0.084 to +0.033; 90 % CI -0.074 to +0.023)
+    L main = +0.120 (SE 0.038; 95 % CI +0.043 to +0.197; 90 % CI +0.056 to +0.184)
+    P main = +0.016 (SE 0.017; 95 % CI -0.019 to +0.052; 90 % CI -0.013 to +0.046)
+  true final goal error [m] (30 fields): means A 3.134, B 0.997, C 2.605, D 0.951
+    I = +0.483 (SE 0.151; 95 % CI +0.173 to +0.793; 90 % CI +0.226 to +0.740)
+    L main = -1.895 (SE 0.295; 95 % CI -2.499 to -1.291; 90 % CI -2.397 to -1.393)
+    P main = -0.288 (SE 0.091; 95 % CI -0.474 to -0.102; 90 % CI -0.442 to -0.133)
+  mission time [s] (30 fields): means A 100.637, B 107.866, C 101.150, D 106.692
+    I = -1.687 (SE 0.524; 95 % CI -2.758 to -0.616; 90 % CI -2.577 to -0.797)
+    L main = +6.386 (SE 0.946; 95 % CI +4.451 to +8.320; 90 % CI +4.779 to +7.992)
+    P main = -0.331 (SE 0.261; 95 % CI -0.864 to +0.202; 90 % CI -0.774 to +0.112)
+DESCRIPTIVE per condition (means over all runs; P1static = reference, not part of the hypotheses; its e uses the P_f of A-D and exists only where it reached P_f, count e_n):
+            runs  e_mean  e_n  E_progress_mean  goal_err_mean  along_signed_mean  cross_signed_mean  abs_along_mean  abs_cross_mean  success_1m  time_mean  sand_m_mean  wet_m_mean  not_success
+  cond                                                                                                                                                                                          
+  A           30 162.947   30          163.993          3.134              2.916              0.215           2.916           0.640           1    100.637        4.814       4.686            0
+  B           30 162.978   30          164.026          0.997              0.509              0.289           0.509           0.773          17    107.866        4.819       4.803            0
+  C           30 161.368   30          162.619          2.605              2.327              0.226           2.332           0.669           2    101.150        4.600       3.625            0
+  D           30 161.017   30          162.482          0.951              0.430              0.279           0.441           0.776          18    106.692        4.616       3.687            0
+  P1static    30 160.867   30          162.339          0.968              0.450              0.270           0.450           0.787          18    106.682        4.509       3.750            0
+written: level2_runs.csv, level2_I_per_field.csv, level2_models.csv, level2_descriptive.csv, level2_interaction.png
+
+LEVEL 3 (H2): 8 cells, 256 runs
+fields excluded from the models: 0
+cell                   fields not_succ    slip    I_cell       SE      lo95      hi95   (per-field contrasts, t)
+sand_20N                    8        0  0.0915    +0.635    0.495    -0.535    +1.806
+sand_40N                    8        0  0.1654    +0.073    0.035    -0.009    +0.156
+sand_60N                    8        0  0.2346    +0.308    0.296    -0.391    +1.007
+sand_80N                    8        0  0.3037    -0.224    0.245    -0.803    +0.355
+wet_20N                     8        0  0.1270    +0.016    0.063    -0.133    +0.165
+wet_40N                     8        0  0.2491    +0.071    0.050    -0.047    +0.189
+wet_60N                     8        0  0.3895    -0.720    0.741    -2.471    +1.032
+wet_80N                     8        0  0.5248    -0.610    0.697    -2.257    +1.038
+H2 regression of the SIGNED I_cell on slip, weights 1 / SE^2, 8 cells: slope -0.201 J/m per unit slip (SE 0.539; 95 % CI -1.520 to +1.118, t with 6 df), intercept +0.098
+  mean Level 3 I (unweighted mean of the cell estimates) = -0.0562; slope CI excludes 0: False; sign(slope) = sign(mean I): True; H2 SUPPORTED: False
+written: level3_runs.csv, level3_cells.csv, level3_h2_regression.csv, level3_h2.png

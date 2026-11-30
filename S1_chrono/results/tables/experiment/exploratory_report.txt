@@ -1,0 +1,75 @@
+====================================================================================================
+EXPLORATORY - NOT PRE-REGISTERED
+====================================================================================================
+Descriptive tables only (means and counts over runs; no test, no interval, no decision). 406 experiment runs.
+Columns: sand_m, wet_m = mean TRUE metres driven in sand / wet patches; unmapped_m = in the unmapped patch;
+  |along|, |cross| = mean absolute along- / cross-track part of the true final goal error;
+  same_path = fields where the P1 planned path equals the P0 path at EVERY replan (offline replay from the
+  logged inputs of the P1 run), share = same_path / fields; replans_same = equal replans / all replans;
+  replay_ok = runs where the replay reproduces the logged n_points, length_m, plan_cost of every replan;
+  cols=P0 = fields where every logged column equals the P0 run of the same L (C vs A, D vs B, P1static vs B).
+code check of the rectangle rule (all patches vs logged sand_m + wet_m): max |difference| 0.000000 m over 406 runs; runs with a difference > 0.01 m: 0
+
+EXPLORATORY - NOT PRE-REGISTERED | LEVEL 2 (mixed fields, 60 N, 30 fields)
+cond      runs   sand_m    wet_m unmapped_m |along|_m |cross|_m   same_path  share  replans_same  replay_ok  cols=P0
+A           30    4.814    4.686      2.894     2.916     0.640           -      -             -          -        -
+B           30    4.819    4.803      2.981     0.509     0.773           -      -             -          -        -
+C           30    4.600    3.625      3.198     2.332     0.669     7 of 30  0.233     1873/3051      30/30     7/30
+D           30    4.616    3.687      3.198     0.441     0.776     7 of 30  0.233     1945/3215      30/30     7/30
+P1static    30    4.509    3.750      3.101     0.450     0.787     8 of 30  0.267     1977/3214      30/30     8/30
+
+EXPLORATORY - NOT PRE-REGISTERED | LEVEL 3 cell sand_20N (8 fields)
+cond      runs   sand_m    wet_m unmapped_m |along|_m |cross|_m   same_path  share  replans_same  replay_ok  cols=P0
+A            8    6.813    0.000      3.733     3.656     1.186           -      -             -          -        -
+B            8    6.785    0.000      3.733     0.662     0.988           -      -             -          -        -
+C            8    4.775    0.000      3.734     3.749     1.171      3 of 8  0.375       541/810        8/8      3/8
+D            8    5.056    0.000      3.734     0.674     0.975      3 of 8  0.375       489/746        8/8      3/8
+
+EXPLORATORY - NOT PRE-REGISTERED | LEVEL 3 cell sand_40N (8 fields)
+cond      runs   sand_m    wet_m unmapped_m |along|_m |cross|_m   same_path  share  replans_same  replay_ok  cols=P0
+A            8    7.193    0.000      3.733     1.405     1.110           -      -             -          -        -
+B            8    7.140    0.000      3.733     0.265     1.004           -      -             -          -        -
+C            8    5.194    0.000      3.734     1.482     1.119      4 of 8  0.500       534/810        8/8      4/8
+D            8    5.820    0.000      3.734     0.281     1.002      4 of 8  0.500       516/776        8/8      4/8
+
+EXPLORATORY - NOT PRE-REGISTERED | LEVEL 3 cell sand_60N (8 fields)
+cond      runs   sand_m    wet_m unmapped_m |along|_m |cross|_m   same_path  share  replans_same  replay_ok  cols=P0
+A            8    7.191    0.000      3.733     1.032     1.029           -      -             -          -        -
+B            8    7.251    0.000      3.733     0.393     1.058           -      -             -          -        -
+C            8    6.407    0.000      3.734     0.900     1.029      4 of 8  0.500       559/810        8/8      4/8
+D            8    6.474    0.000      3.733     0.404     1.076      4 of 8  0.500       557/827        8/8      4/8
+
+EXPLORATORY - NOT PRE-REGISTERED | LEVEL 3 cell sand_80N (8 fields)
+cond      runs   sand_m    wet_m unmapped_m |along|_m |cross|_m   same_path  share  replans_same  replay_ok  cols=P0
+A            8    7.422    0.000      3.732     3.687     0.947           -      -             -          -        -
+B            8    7.452    0.000      3.732     0.614     1.137           -      -             -          -        -
+C            8    6.876    0.000      3.732     3.556     0.937      4 of 8  0.500       544/811        8/8      4/8
+D            8    7.233    0.000      3.733     0.648     1.134      4 of 8  0.500       591/885        8/8      4/8
+
+EXPLORATORY - NOT PRE-REGISTERED | LEVEL 3 cell wet_20N (8 fields)
+cond      runs   sand_m    wet_m unmapped_m |along|_m |cross|_m   same_path  share  replans_same  replay_ok  cols=P0
+A            8    0.000    7.570      3.733     3.213     1.166           -      -             -          -        -
+B            8    0.000    7.510      3.733     0.527     0.990           -      -             -          -        -
+C            8    0.000    7.241      3.734     3.190     1.167      4 of 8  0.500       590/810        8/8      4/8
+D            8    0.000    7.218      3.734     0.564     0.992      4 of 8  0.500       548/754        8/8      4/8
+
+EXPLORATORY - NOT PRE-REGISTERED | LEVEL 3 cell wet_40N (8 fields)
+cond      runs   sand_m    wet_m unmapped_m |along|_m |cross|_m   same_path  share  replans_same  replay_ok  cols=P0
+A            8    0.000    8.916      3.733     0.829     1.019           -      -             -          -        -
+B            8    0.000    8.941      3.733     0.542     0.992           -      -             -          -        -
+C            8    0.000    7.435      3.734     0.922     1.022      4 of 8  0.500       540/811        8/8      4/8
+D            8    0.000    7.837      3.734     0.600     1.023      4 of 8  0.500       541/810        8/8      4/8
+
+EXPLORATORY - NOT PRE-REGISTERED | LEVEL 3 cell wet_60N (8 fields)
+cond      runs   sand_m    wet_m unmapped_m |along|_m |cross|_m   same_path  share  replans_same  replay_ok  cols=P0
+A            8    0.000    9.520      3.732     4.071     0.871           -      -             -          -        -
+B            8    0.000    9.520      3.732     0.665     1.037           -      -             -          -        -
+C            8    0.000    8.004      3.732     3.517     0.813      3 of 8  0.375       537/815        8/8      3/8
+D            8    0.000    7.911      3.733     0.589     1.073      4 of 8  0.500       617/882        8/8      4/8
+
+EXPLORATORY - NOT PRE-REGISTERED | LEVEL 3 cell wet_80N (8 fields)
+cond      runs   sand_m    wet_m unmapped_m |along|_m |cross|_m   same_path  share  replans_same  replay_ok  cols=P0
+A            8    0.000    8.677      3.344     8.631     0.767           -      -             -          -        -
+B            8    0.000    9.558      3.730     0.836     1.201           -      -             -          -        -
+C            8    0.000    8.854      3.770     8.206     0.774      1 of 8  0.125       628/933        8/8      1/8
+D            8    0.000    8.330      3.731     0.686     1.260      3 of 8  0.375      660/1015        8/8      3/8
