@@ -179,11 +179,17 @@ python src/run_experiment.py          # the experiment (from the frozen commit)
 python src/analyze.py                 # the pre-registered analysis
 ```
 
-`python src/prereg_hashes.py --check` compares the frozen files with the
-hash table of the pre-registration. On `main` it reports one difference,
-`configs/soils.yaml`: after the results a comment and the `source` strings
-were updated to record that the soil parameters were verified; no value
-changed (deviations D24).
+`python src/prereg_hashes.py --check` compares the frozen files (models,
+configs, simulator patch, source code) with the hash table of the
+pre-registration; on `main` all 38 match.
+
+## Soil parameters
+
+Soil values are in `S1_chrono/configs/soils.yaml`, a frozen file that is
+kept byte-identical to the pre-registration and therefore still carries the
+remark "TO BE VERIFIED". Verification note (deviations D24): n, kc, kphi, c, phi checked against Wong (2008) Table 2.3 as reproduced in NASA TM-20250006958, Table 1 (all identical);
+the 38 % moisture clayey-soil row is the intended one (the 55 % row is stiffer, kphi 1262.53);
+janosi K (0.010-0.025 m) is an assumption, not from Table 2.3.
 
 ## Known limitations
 

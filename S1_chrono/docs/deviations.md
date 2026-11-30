@@ -499,28 +499,32 @@ Commit hashes refer to the git repository in `~/houssem_PHD_File`.
 - There is therefore no deviation D23; the number is kept so that the list
   D1-D23 of the results summary is complete.
 
-### D24. `configs/soils.yaml`: verification note replaces "TO BE VERIFIED" (after the results) — 2026-11-30
+### D24. Soil parameters verified; `configs/soils.yaml` kept unchanged (after the results) — 2026-11-30
 
-- **Decided by Houssem when the repository was prepared for publication,
-  after the analysis commit `7664dc8`.** The three `source` strings and the
-  header comment of `configs/soils.yaml` said "TO BE VERIFIED BY HOUSSEM".
-  They now say: "n, kc, kphi, c, phi verified against Wong (2008) Table 2.3
-  (reproduced in NASA TM-20250006958, Table 1); janosi K is an assumption".
+- **Verification by Houssem, reported when the repository was prepared for
+  publication, after the analysis commit `7664dc8`:** "n, kc, kphi, c, phi
+  checked against Wong (2008) Table 2.3 as reproduced in NASA
+  TM-20250006958, Table 1 (all identical); the 38 % moisture clayey-soil
+  row is the intended one (the 55 % row is stiffer, kphi 1262.53); janosi K
+  (0.010-0.025 m) is an assumption, not from Table 2.3."
 - **The verification is Houssem's.** The assistant did not check the values
-  against the book or the NASA report; it only changed the text.
-- **No soil value changed.** Printed by code at the change: every key of
-  every soil except `source` is identical to the file of commit `7664dc8`.
-  The 406 experiment runs and all models were made with these values.
-- **Effect on the frozen hash table.** `configs/soils.yaml` is one of the 38
-  files of section 8 of the pre-registration, so from this commit on
-  `python src/prereg_hashes.py --check` reports this one file as changed
-  (37 of 38 match), and the `config_sha256` of a new run would differ from
-  that of the experiment runs. The pre-registration text is frozen and is
-  not edited: its sentence "All soil parameters still have to be verified
-  against Wong (2008), Table 2.3" describes the state at the freeze. To
-  reproduce the experiment bit for bit, check out the tag `prereg-frozen`.
-- The Janosi shear modulus K, `elastic_K` and `damping_R` are project
-  choices, not table values (unchanged statement of the file header).
+  against the book or the NASA report.
+- **`configs/soils.yaml` is unchanged.** It is one of the 38 frozen files of
+  section 8 of the pre-registration and still says "TO BE VERIFIED BY
+  HOUSSEM" in its `source` strings and header; that text describes the state
+  at the freeze. The verification note is recorded here and in `README.md`
+  instead. `python src/prereg_hashes.py --check`: 38 files, all match.
+- **History of this entry.** The commit "Repository documentation"
+  (`073f7e2`) had replaced "TO BE VERIFIED" in the `source` strings and the
+  header comment of `configs/soils.yaml` (no soil value changed; checked by
+  code), which made the hash check report 37 of 38. Houssem decided to keep
+  the frozen configs byte-identical: the next commit ("Keep frozen configs
+  unchanged; verification note in README/D24") restores the file from the
+  frozen commit `bdb95de`. No run was made in between.
+- No soil value was changed by the verification. The pre-registration text
+  is frozen and is not edited: its sentence "All soil parameters still have
+  to be verified against Wong (2008), Table 2.3" describes the state at the
+  freeze.
 
 ## Part B — Changes to verification checks
 
@@ -682,11 +686,11 @@ that the record is complete. None changes a check.
 | 2026-11-29 | 7c (pilot) | Print-only fix before the pre-registration commit: the per-run table of `src/pilot.py` crashed on a run with `true_slip_mean_in_patches = None`; it now prints "-". Found when preparing the smoke test (seed 900000, split diag, used only for "the code runs"); no mission code and no number is affected. The first smoke launch failed before any mission started (started from stdin, which the spawned workers cannot import) and was repeated from a script file. Field generator, mission changes and pilot scripts were committed with the own message "Step 7c: field generator, mission outcomes, pilot scripts". | Confirmed by Houssem on 2026-11-29: bugs found by the smoke test are fixed, re-tested and recorded before the pre-registration commit. No commit message was given for this code. |
 | 2026-11-29 | D22 / freeze | Own choices in the frozen analysis: (1) e_c uses the first logged 100 Hz row with p_c >= P_f, no interpolation; start and unit vector from the mission definition; energy counted from the first mission row. (2) SESOI = 2 % of the mean of the PRIMARY outcome e of A (the draft said E_progress, which was the primary outcome then). (3) Formulas of the per-field main effects: L_f = (B + D - A - C) / 2, P_f = (C + D - A - B) / 2; the per-field method is also used for I of the secondary outcomes. (4) Mixed model reported alongside: MixedLM REML, optimisers tried in the order lbfgs, bfgs, powell, nm; fallback OLS with field fixed effects, labelled. (5) "Mean Level 3 I" = unweighted mean of the 8 cell estimates; the slope CI is the t interval of WLS. (6) `src/analyze.py --pilot-test` executes the P1static and Level 3 code paths with stand-ins made from pilot runs (D runs relabelled; artificial cells of 2 fields), all labelled "PILOT - DISCARDED - CODE TEST"; `results/pilot_test/` is git-ignored. (7) `src/power_analysis.py`: scipy's noncentral t returns NaN for large noncentrality (it printed n_sup = 9 and power "nan"); the defining integral is now used in that case (agrees with scipy to 1e-9 where scipy works; n_sup = 3; n = 30 in both cases). (8) `src/run_experiment.py`, `configs/experiment.yaml` and `src/prereg_hashes.py` are part of the frozen commit, because the runner must be in the commit it checks; run ids `L2_<cond>_<seed>` and `L3_<soil>_<load>N_<cond>_<seed>`. | Not specified, or needed to make the plan executable. |
 | 2026-11-30 | Results | Additions after the freeze, none of them changes a frozen file: (1) `src/explore_descriptive.py`, asked for by Houssem, prints descriptive tables under the heading "EXPLORATORY - NOT PRE-REGISTERED" (no test, no interval). Own choices in it: Level 3 is tabulated per (soil, load) cell as well as Level 2; metres in the unmapped patch = true path inside the rectangle of the unmapped patch, segment rule of `mission.py` (code check against the logged sand + wet metres: difference 0 in all 406 runs); "P1 planned exactly the P0 path" = paths equal at EVERY replan in the offline replay of `src/diag_plan_replay.py` from the logged inputs of the P1 run (for P1static the cost map gets no samples); the comparison of all logged columns with the P0 run of the same L is printed next to it. (2) `src/make_results_summary.py` writes `results/RESULTS_SUMMARY.md` from the files written by `analyze.py` (no number is typed by hand). (3) The commit "Results: pre-registered analysis" also contains these two scripts and this file, not only `results/`. | The request names the tables, not these details; the summary must be reproducible by code. |
-| 2026-11-30 | Publication | Own choices in the commit "Repository documentation": `README.md`, `LICENSE`, `CITATION.cff`, `.mailmap` and `environment.yml` are at the repository root (`~/houssem_PHD_File`), not in `S1_chrono/`; the `prefix:` line of the conda export is removed (local path); copyright holder of the MIT licence = Houssem Ben Brahim; `CITATION.cff` cites the paper as an unpublished manuscript, year 2026, without affiliations or ORCID; the header comment of `configs/soils.yaml` was reworded as well as the three `source` strings; the comment on the 38 % / 55 % clayey-soil rows is left as it was; D24 and two lines of Part E were written. | The request names the files, not these details. |
+| 2026-11-30 | Publication | Own choices in the commit "Repository documentation": `README.md`, `LICENSE`, `CITATION.cff`, `.mailmap` and `environment.yml` are at the repository root (`~/houssem_PHD_File`), not in `S1_chrono/`; the `prefix:` line of the conda export is removed (local path); copyright holder of the MIT licence = Houssem Ben Brahim; `CITATION.cff` cites the paper as an unpublished manuscript, year 2026, without affiliations or ORCID; D24 and two lines of Part E were written. (In that commit the header comment and the three `source` strings of `configs/soils.yaml` were reworded; reverted in the next commit, see D24.) | The request names the files, not these details. |
 
 ## Part E — Known limitations carried forward
 
-- Soil parameters: verified by Houssem on 2026-11-30 (D24); the Janosi K of each soil is an assumption.
+- Soil parameters: n, kc, kphi, c, phi verified by Houssem on 2026-11-30 (D24); the Janosi K of each soil (0.010-0.025 m) is an assumption, not from Table 2.3.
 - The slip estimator is valid only on trained soils (D3).
 - The unicycle model has a ~0.7 % of path kinematic floor (D7).
 - L0's position covariance is not consistent on wet soil (95 % containment
